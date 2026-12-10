@@ -27,10 +27,10 @@ export function BlogDetailPage() {
 
   if (loading) {
     return (
-      <div className="bg-[#F2FBF5] py-20">
+      <div className="bg-[#F6FCF8] py-20">
         <div className="max-w-4xl mx-auto px-4">
-          <div className="h-10 w-72 bg-[#DCFCE7] rounded animate-pulse mb-4" />
-          <div className="h-72 w-full bg-[#E7F6EC] rounded-xl animate-pulse" />
+          <div className="h-10 w-72 bg-[#D9F3E3] rounded animate-pulse mb-4" />
+          <div className="h-72 w-full bg-[#EBF8F0] rounded-xl animate-pulse" />
         </div>
       </div>
     );
@@ -38,9 +38,9 @@ export function BlogDetailPage() {
 
   if (notFound || !post) {
     return (
-      <div className="bg-[#F2FBF5] py-24">
+      <div className="bg-[#F6FCF8] py-24">
         <div className="max-w-3xl mx-auto px-4 text-center">
-          <h1 className="font-display text-3xl font-bold text-[#0B291C]">Article Not Found</h1>
+          <h1 className="font-display text-3xl font-bold text-[#143B28]">Article Not Found</h1>
           <Link
             to="/blog"
             className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#ECFDF5] bg-[#16A34A] hover:bg-[#15803D] rounded-lg"
@@ -82,7 +82,7 @@ export function BlogDetailPage() {
         structuredData={blogSchema}
       />
 
-      <article className="bg-[#F2FBF5] py-12 lg:py-20">
+      <article className="bg-[#F6FCF8] py-12 lg:py-20">
         <div className="max-w-3xl mx-auto px-4 sm:px-6">
           <Link
             to="/blog"
@@ -92,7 +92,7 @@ export function BlogDetailPage() {
             <span>Back to All Articles</span>
           </Link>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#3E6B53] mb-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#47765E] mb-3">
             <span>{post.category}</span>
             <span aria-hidden="true">·</span>
             <span>By {post.author}</span>
@@ -106,13 +106,13 @@ export function BlogDetailPage() {
             </time>
           </div>
 
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0B291C] tracking-tight leading-tight">
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#143B28] tracking-tight leading-tight">
             {post.title}
           </h1>
 
-          <p className="mt-4 text-lg text-[#28523D] leading-relaxed">{post.excerpt}</p>
+          <p className="mt-4 text-lg text-[#2F5E46] leading-relaxed">{post.excerpt}</p>
 
-          <div className="mt-8 aspect-[16/10] rounded-xl overflow-hidden border border-emerald-200 bg-[#E7F6EC]">
+          <div className="mt-8 aspect-[16/10] rounded-xl overflow-hidden border border-emerald-200 bg-[#EBF8F0]">
             <SafeImage
               src={post.featuredImage}
               alt={post.title}
@@ -121,15 +121,15 @@ export function BlogDetailPage() {
             />
           </div>
 
-          <div className="mt-10 space-y-5 text-base text-[#0B2418]/90 leading-[1.75]">
+          <div className="mt-10 space-y-5 text-base text-[#143B28]/90 leading-[1.75]">
             {post.content.split('\n\n').map((para, idx) => (
               <p key={idx}>{para}</p>
             ))}
           </div>
 
           {post.tags && post.tags.length > 0 && (
-            <div className="mt-10 pt-6 border-t border-emerald-200 flex flex-wrap items-center gap-2 text-xs text-[#3E6B53]">
-              <span className="font-semibold text-[#0B291C]">Topics:</span>
+            <div className="mt-10 pt-6 border-t border-emerald-200 flex flex-wrap items-center gap-2 text-xs text-[#47765E]">
+              <span className="font-semibold text-[#143B28]">Topics:</span>
               {post.tags.map((tag, i) => (
                 <span key={tag}>
                   {tag}
@@ -139,12 +139,12 @@ export function BlogDetailPage() {
             </div>
           )}
 
-          <div className="mt-12 rounded-xl border border-emerald-200 bg-[#E7F6EC] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="mt-12 rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="font-display text-lg font-bold text-[#0B291C]">
+              <h2 className="font-display text-lg font-bold text-[#143B28]">
                 Need help applying this to your business?
               </h2>
-              <p className="mt-1 text-sm text-[#28523D]">
+              <p className="mt-1 text-sm text-[#2F5E46]">
                 Talk directly with our Kolkata strategy team for a practical website or campaign audit.
               </p>
             </div>

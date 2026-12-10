@@ -34,9 +34,9 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
   };
 
   return (
-    <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#E7F6EC] p-6 space-y-5 max-w-3xl">
+    <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-5 max-w-3xl">
       {message && (
-        <div className="rounded-lg border border-emerald-300 bg-[#DCFCE7] px-4 py-2.5 text-xs text-[#0B291C]">
+        <div className="rounded-lg border border-emerald-300 bg-[#D9F3E3] px-4 py-2.5 text-xs text-[#143B28]">
           {message}
         </div>
       )}
@@ -48,42 +48,42 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
 
       {section === 'contact' && (
         <>
-          <h2 className="font-display text-lg font-bold text-[#0B291C]">Company &amp; Contact Information</h2>
+          <h2 className="font-display text-lg font-bold text-[#143B28]">Company &amp; Contact Information</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#0B291C] mb-1">Company Name</label>
+              <label className="block text-xs font-semibold text-[#143B28] mb-1">Company Name</label>
               <input
                 type="text"
                 value={form.companyName}
                 onChange={(e) => setForm({ ...form, companyName: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#0B291C] mb-1">Primary Email</label>
+              <label className="block text-xs font-semibold text-[#143B28] mb-1">Primary Email</label>
               <input
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#0B291C] mb-1">Phone Number</label>
+              <label className="block text-xs font-semibold text-[#143B28] mb-1">Phone Number</label>
               <input
                 type="text"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#0B291C] mb-1">WhatsApp Number</label>
+              <label className="block text-xs font-semibold text-[#143B28] mb-1">WhatsApp Number</label>
               <input
                 type="text"
                 value={form.whatsappNumber}
                 onChange={(e) => setForm({ ...form, whatsappNumber: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
               />
             </div>
           </div>
@@ -95,32 +95,32 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
           />
 
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Office Address</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Office Address</label>
             <textarea
               rows={2}
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Google Maps URL</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Google Maps URL</label>
             <input
               type="url"
               value={form.mapsUrl}
               onChange={(e) => setForm({ ...form, mapsUrl: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Footer Company Summary</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Footer Company Summary</label>
             <textarea
               rows={2}
               value={form.footerDescription}
               onChange={(e) => setForm({ ...form, footerDescription: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
         </>
@@ -128,13 +128,13 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
 
       {section === 'social' && (
         <>
-          <h2 className="font-display text-lg font-bold text-[#0B291C]">Social Media Profile URLs</h2>
-          <p className="text-xs text-[#3E6B53]">
+          <h2 className="font-display text-lg font-bold text-[#143B28]">Social Media Profile URLs</h2>
+          <p className="text-xs text-[#47765E]">
             Configure official social URLs for your agency. Leave blank until a profile is ready.
           </p>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#0B291C] mb-1">Facebook Page URL</label>
+              <label className="block text-xs font-semibold text-[#143B28] mb-1">Facebook Page URL</label>
               <input
                 type="url"
                 value={form.socialLinks.facebook}
@@ -142,11 +142,11 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
                   setForm({ ...form, socialLinks: { ...form.socialLinks, facebook: e.target.value } })
                 }
                 placeholder="https://facebook.com/yourpage"
-                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#0B291C] mb-1">Instagram Profile URL</label>
+              <label className="block text-xs font-semibold text-[#143B28] mb-1">Instagram Profile URL</label>
               <input
                 type="url"
                 value={form.socialLinks.instagram}
@@ -154,11 +154,11 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
                   setForm({ ...form, socialLinks: { ...form.socialLinks, instagram: e.target.value } })
                 }
                 placeholder="https://instagram.com/yourhandle"
-                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#0B291C] mb-1">YouTube Channel URL</label>
+              <label className="block text-xs font-semibold text-[#143B28] mb-1">YouTube Channel URL</label>
               <input
                 type="url"
                 value={form.socialLinks.youtube}
@@ -166,7 +166,7 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
                   setForm({ ...form, socialLinks: { ...form.socialLinks, youtube: e.target.value } })
                 }
                 placeholder="https://youtube.com/@yourchannel"
-                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
               />
             </div>
           </div>
@@ -175,10 +175,10 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
 
       {section === 'homepage' && (
         <>
-          <h2 className="font-display text-lg font-bold text-[#0B291C]">Homepage Content</h2>
+          <h2 className="font-display text-lg font-bold text-[#143B28]">Homepage Content</h2>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#0B291C] mb-1">Hero Headline</label>
+              <label className="block text-xs font-semibold text-[#143B28] mb-1">Hero Headline</label>
               <input
                 type="text"
                 value={form.homepageContent.heroTitle}
@@ -188,11 +188,11 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
                     homepageContent: { ...form.homepageContent, heroTitle: e.target.value },
                   })
                 }
-                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#0B291C] mb-1">Hero Supporting Text</label>
+              <label className="block text-xs font-semibold text-[#143B28] mb-1">Hero Supporting Text</label>
               <textarea
                 rows={2}
                 value={form.homepageContent.heroSubtitle}
@@ -202,7 +202,7 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
                     homepageContent: { ...form.homepageContent, heroSubtitle: e.target.value },
                   })
                 }
-                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
               />
             </div>
             <ImageUploadField
@@ -217,7 +217,7 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
             />
             <div className="pt-4 border-t border-emerald-200 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#0B291C] mb-1">About Heading</label>
+                <label className="block text-xs font-semibold text-[#143B28] mb-1">About Heading</label>
                 <input
                   type="text"
                   value={form.homepageContent.aboutHeading}
@@ -227,11 +227,11 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
                       homepageContent: { ...form.homepageContent, aboutHeading: e.target.value },
                     })
                   }
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#0B291C] mb-1">About Description</label>
+                <label className="block text-xs font-semibold text-[#143B28] mb-1">About Description</label>
                 <textarea
                   rows={3}
                   value={form.homepageContent.aboutDescription}
@@ -241,12 +241,12 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
                       homepageContent: { ...form.homepageContent, aboutDescription: e.target.value },
                     })
                   }
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#0B291C] mb-1">Mission</label>
+                  <label className="block text-xs font-semibold text-[#143B28] mb-1">Mission</label>
                   <textarea
                     rows={3}
                     value={form.homepageContent.aboutMission}
@@ -256,11 +256,11 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
                         homepageContent: { ...form.homepageContent, aboutMission: e.target.value },
                       })
                     }
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#0B291C] mb-1">Vision</label>
+                  <label className="block text-xs font-semibold text-[#143B28] mb-1">Vision</label>
                   <textarea
                     rows={3}
                     value={form.homepageContent.aboutVision}
@@ -270,7 +270,7 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
                         homepageContent: { ...form.homepageContent, aboutVision: e.target.value },
                       })
                     }
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                    className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
                   />
                 </div>
               </div>
@@ -288,7 +288,7 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
 
             <div className="pt-4 border-t border-emerald-200 space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-[#0B291C] mb-1">Bottom CTA Heading</label>
+                <label className="block text-xs font-semibold text-[#143B28] mb-1">Bottom CTA Heading</label>
                 <input
                   type="text"
                   value={form.homepageContent.ctaHeading}
@@ -298,11 +298,11 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
                       homepageContent: { ...form.homepageContent, ctaHeading: e.target.value },
                     })
                   }
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#0B291C] mb-1">Bottom CTA Description</label>
+                <label className="block text-xs font-semibold text-[#143B28] mb-1">Bottom CTA Description</label>
                 <input
                   type="text"
                   value={form.homepageContent.ctaDescription}
@@ -312,7 +312,7 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
                       homepageContent: { ...form.homepageContent, ctaDescription: e.target.value },
                     })
                   }
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
                 />
               </div>
             </div>
@@ -322,21 +322,21 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
 
       {section === 'seo' && (
         <>
-          <h2 className="font-display text-lg font-bold text-[#0B291C]">Global SEO &amp; Analytics</h2>
+          <h2 className="font-display text-lg font-bold text-[#143B28]">Global SEO &amp; Analytics</h2>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#0B291C] mb-1">Default Meta Title</label>
+              <label className="block text-xs font-semibold text-[#143B28] mb-1">Default Meta Title</label>
               <input
                 type="text"
                 value={form.seoSettings.defaultTitle}
                 onChange={(e) =>
                   setForm({ ...form, seoSettings: { ...form.seoSettings, defaultTitle: e.target.value } })
                 }
-                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#0B291C] mb-1">Default Meta Description</label>
+              <label className="block text-xs font-semibold text-[#143B28] mb-1">Default Meta Description</label>
               <textarea
                 rows={3}
                 value={form.seoSettings.defaultDescription}
@@ -346,23 +346,23 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
                     seoSettings: { ...form.seoSettings, defaultDescription: e.target.value },
                   })
                 }
-                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#0B291C] mb-1">Target Keywords</label>
+              <label className="block text-xs font-semibold text-[#143B28] mb-1">Target Keywords</label>
               <textarea
                 rows={2}
                 value={form.seoSettings.keywords}
                 onChange={(e) =>
                   setForm({ ...form, seoSettings: { ...form.seoSettings, keywords: e.target.value } })
                 }
-                className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#0B291C] mb-1">Google Analytics 4 ID</label>
+                <label className="block text-xs font-semibold text-[#143B28] mb-1">Google Analytics 4 ID</label>
                 <input
                   type="text"
                   value={form.seoSettings.googleAnalyticsId}
@@ -373,11 +373,11 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
                     })
                   }
                   placeholder="G-XXXXXXXXXX"
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418] font-mono"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] font-mono"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#0B291C] mb-1">
+                <label className="block text-xs font-semibold text-[#143B28] mb-1">
                   Search Console Verification Token
                 </label>
                 <input
@@ -390,7 +390,7 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
                     })
                   }
                   placeholder="Verification meta content value"
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418] font-mono"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] font-mono"
                 />
               </div>
             </div>
@@ -472,28 +472,28 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
 
   if (mode === 'profile') {
     return (
-      <form onSubmit={handleProfileSave} className="rounded-xl border border-emerald-200 bg-[#E7F6EC] p-6 space-y-4 max-w-lg">
-        <h2 className="font-display text-lg font-bold text-[#0B291C]">Admin Profile</h2>
-        {message && <div className="rounded-lg bg-[#DCFCE7] border border-emerald-300 p-3 text-xs text-[#0B291C]">{message}</div>}
+      <form onSubmit={handleProfileSave} className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-4 max-w-lg">
+        <h2 className="font-display text-lg font-bold text-[#143B28]">Admin Profile</h2>
+        {message && <div className="rounded-lg bg-[#D9F3E3] border border-emerald-300 p-3 text-xs text-[#143B28]">{message}</div>}
         {error && <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-800">{error}</div>}
         <div>
-          <label className="block text-xs font-semibold text-[#0B291C] mb-1">Full Name</label>
+          <label className="block text-xs font-semibold text-[#143B28] mb-1">Full Name</label>
           <input
             type="text"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-[#0B291C] mb-1">Email Address</label>
+          <label className="block text-xs font-semibold text-[#143B28] mb-1">Email Address</label>
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
           />
         </div>
         <button
@@ -508,38 +508,38 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
   }
 
   return (
-    <form onSubmit={handlePasswordChange} className="rounded-xl border border-emerald-200 bg-[#E7F6EC] p-6 space-y-4 max-w-lg">
-      <h2 className="font-display text-lg font-bold text-[#0B291C]">Change Password</h2>
-      {message && <div className="rounded-lg bg-[#DCFCE7] border border-emerald-300 p-3 text-xs text-[#0B291C]">{message}</div>}
+    <form onSubmit={handlePasswordChange} className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-4 max-w-lg">
+      <h2 className="font-display text-lg font-bold text-[#143B28]">Change Password</h2>
+      {message && <div className="rounded-lg bg-[#D9F3E3] border border-emerald-300 p-3 text-xs text-[#143B28]">{message}</div>}
       {error && <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-800">{error}</div>}
       <div>
-        <label className="block text-xs font-semibold text-[#0B291C] mb-1">Current Password</label>
+        <label className="block text-xs font-semibold text-[#143B28] mb-1">Current Password</label>
         <input
           type="password"
           required
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
-          className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+          className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
         />
       </div>
       <div>
-        <label className="block text-xs font-semibold text-[#0B291C] mb-1">New Password (8+ chars)</label>
+        <label className="block text-xs font-semibold text-[#143B28] mb-1">New Password (8+ chars)</label>
         <input
           type="password"
           required
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-          className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+          className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
         />
       </div>
       <div>
-        <label className="block text-xs font-semibold text-[#0B291C] mb-1">Confirm New Password</label>
+        <label className="block text-xs font-semibold text-[#143B28] mb-1">Confirm New Password</label>
         <input
           type="password"
           required
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
-          className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+          className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
         />
       </div>
       <button

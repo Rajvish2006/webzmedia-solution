@@ -73,15 +73,15 @@ export function BlogsPanel() {
 
   if (editing) {
     return (
-      <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#E7F6EC] p-6 space-y-4 max-w-3xl">
+      <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-4 max-w-3xl">
         <div className="flex items-center justify-between border-b border-emerald-200 pb-3">
-          <h2 className="font-display text-lg font-bold text-[#0B291C]">
+          <h2 className="font-display text-lg font-bold text-[#143B28]">
             {editing.id ? 'Edit Blog Post' : 'Create Blog Post'}
           </h2>
           <button
             type="button"
             onClick={() => setEditing(null)}
-            className="text-xs font-medium text-[#3E6B53] hover:text-[#0B291C] cursor-pointer"
+            className="text-xs font-medium text-[#47765E] hover:text-[#143B28] cursor-pointer"
           >
             Cancel
           </button>
@@ -91,51 +91,51 @@ export function BlogsPanel() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Article Title *</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Article Title *</label>
             <input
               type="text"
               required
               value={editing.title || ''}
               onChange={(e) => setEditing({ ...editing, title: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">URL Slug</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">URL Slug</label>
             <input
               type="text"
               value={editing.slug || ''}
               onChange={(e) => setEditing({ ...editing, slug: e.target.value })}
               placeholder="auto-generated-from-title"
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Category *</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Category *</label>
             <input
               type="text"
               required
               value={editing.category || ''}
               onChange={(e) => setEditing({ ...editing, category: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Author *</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Author *</label>
             <input
               type="text"
               required
               value={editing.author || ''}
               onChange={(e) => setEditing({ ...editing, author: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Publication Status</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Publication Status</label>
             <select
               value={editing.status || 'published'}
               onChange={(e) => setEditing({ ...editing, status: e.target.value as 'published' | 'draft' })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             >
               <option value="published">Published</option>
               <option value="draft">Draft</option>
@@ -144,25 +144,25 @@ export function BlogsPanel() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#0B291C] mb-1">Excerpt / Summary *</label>
+          <label className="block text-xs font-semibold text-[#143B28] mb-1">Excerpt / Summary *</label>
           <textarea
             rows={2}
             required
             value={editing.excerpt || ''}
             onChange={(e) => setEditing({ ...editing, excerpt: e.target.value })}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#0B291C] mb-1">Article Content *</label>
+          <label className="block text-xs font-semibold text-[#143B28] mb-1">Article Content *</label>
           <textarea
             rows={8}
             required
             value={editing.content || ''}
             onChange={(e) => setEditing({ ...editing, content: e.target.value })}
             placeholder="Separate paragraphs with blank lines..."
-            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
           />
         </div>
 
@@ -173,33 +173,33 @@ export function BlogsPanel() {
         />
 
         <div>
-          <label className="block text-xs font-semibold text-[#0B291C] mb-1">Tags (comma-separated)</label>
+          <label className="block text-xs font-semibold text-[#143B28] mb-1">Tags (comma-separated)</label>
           <input
             type="text"
             value={tagsText}
             onChange={(e) => setTagsText(e.target.value)}
             placeholder="Local SEO, Kolkata, Google Ads"
-            className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+            className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
           />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-emerald-200">
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">SEO Meta Title</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">SEO Meta Title</label>
             <input
               type="text"
               value={editing.seo?.metaTitle || ''}
               onChange={(e) => setEditing({ ...editing, seo: { ...editing.seo, metaTitle: e.target.value } })}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">SEO Meta Description</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">SEO Meta Description</label>
             <input
               type="text"
               value={editing.seo?.metaDescription || ''}
               onChange={(e) => setEditing({ ...editing, seo: { ...editing.seo, metaDescription: e.target.value } })}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
         </div>
@@ -228,9 +228,9 @@ export function BlogsPanel() {
         </button>
       </div>
 
-      <div className="rounded-xl border border-emerald-200 bg-[#E7F6EC] overflow-hidden">
+      <div className="rounded-xl border border-emerald-200 bg-[#EBF8F0] overflow-hidden">
         <table className="w-full text-left text-sm">
-          <thead className="bg-[#DCFCE7] text-xs font-semibold text-[#0B291C] border-b border-emerald-200">
+          <thead className="bg-[#D9F3E3] text-xs font-semibold text-[#143B28] border-b border-emerald-200">
             <tr>
               <th className="px-4 py-3">Title</th>
               <th className="px-4 py-3">Category</th>
@@ -241,21 +241,21 @@ export function BlogsPanel() {
           </thead>
           <tbody className="divide-y divide-emerald-200/70">
             {posts.map((post) => (
-              <tr key={post.id} className="hover:bg-[#DCFCE7]/60">
+              <tr key={post.id} className="hover:bg-[#D9F3E3]/60">
                 <td className="px-4 py-3">
-                  <div className="font-semibold text-[#0B291C]">{post.title}</div>
-                  <div className="text-xs text-[#3E6B53]">By {post.author}</div>
+                  <div className="font-semibold text-[#143B28]">{post.title}</div>
+                  <div className="text-xs text-[#47765E]">By {post.author}</div>
                 </td>
-                <td className="px-4 py-3 text-xs text-[#28523D]">{post.category}</td>
-                <td className="px-4 py-3 text-xs capitalize text-[#28523D]">{post.status}</td>
-                <td className="px-4 py-3 text-xs text-[#3E6B53] tabular-nums">
+                <td className="px-4 py-3 text-xs text-[#2F5E46]">{post.category}</td>
+                <td className="px-4 py-3 text-xs capitalize text-[#2F5E46]">{post.status}</td>
+                <td className="px-4 py-3 text-xs text-[#47765E] tabular-nums">
                   {new Date(post.publishedAt).toLocaleDateString('en-IN')}
                 </td>
                 <td className="px-4 py-3 text-right space-x-2">
-                  <button type="button" onClick={() => startEdit(post)} className="p-1.5 text-[#3E6B53] hover:text-[#16A34A] cursor-pointer">
+                  <button type="button" onClick={() => startEdit(post)} className="p-1.5 text-[#47765E] hover:text-[#16A34A] cursor-pointer">
                     <Pencil className="w-4 h-4" />
                   </button>
-                  <button type="button" onClick={() => handleDelete(post.id)} className="p-1.5 text-[#3E6B53] hover:text-red-600 cursor-pointer">
+                  <button type="button" onClick={() => handleDelete(post.id)} className="p-1.5 text-[#47765E] hover:text-red-600 cursor-pointer">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </td>
@@ -329,12 +329,12 @@ export function PortfolioPanel() {
 
   if (editing) {
     return (
-      <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#E7F6EC] p-6 space-y-4 max-w-2xl">
+      <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-4 max-w-2xl">
         <div className="flex items-center justify-between border-b border-emerald-200 pb-3">
-          <h2 className="font-display text-lg font-bold text-[#0B291C]">
+          <h2 className="font-display text-lg font-bold text-[#143B28]">
             {editing.id ? 'Edit Portfolio Project' : 'Add Portfolio Project'}
           </h2>
-          <button type="button" onClick={() => setEditing(null)} className="text-xs font-medium text-[#3E6B53] hover:text-[#0B291C] cursor-pointer">
+          <button type="button" onClick={() => setEditing(null)} className="text-xs font-medium text-[#47765E] hover:text-[#143B28] cursor-pointer">
             Cancel
           </button>
         </div>
@@ -343,54 +343,54 @@ export function PortfolioPanel() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Project Title *</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Project Title *</label>
             <input
               type="text"
               required
               value={editing.title || ''}
               onChange={(e) => setEditing({ ...editing, title: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Category *</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Category *</label>
             <input
               type="text"
               required
               value={editing.category || ''}
               onChange={(e) => setEditing({ ...editing, category: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Client Name</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Client Name</label>
             <input
               type="text"
               value={editing.clientName || ''}
               onChange={(e) => setEditing({ ...editing, clientName: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Outcome Metric</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Outcome Metric</label>
             <input
               type="text"
               value={editing.outcomeMetric || ''}
               onChange={(e) => setEditing({ ...editing, outcomeMetric: e.target.value })}
               placeholder="e.g. +140% Inbound Leads in 6 Months"
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#0B291C] mb-1">Project Description *</label>
+          <label className="block text-xs font-semibold text-[#143B28] mb-1">Project Description *</label>
           <textarea
             rows={4}
             required
             value={editing.description || ''}
             onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
           />
         </div>
 
@@ -402,21 +402,21 @@ export function PortfolioPanel() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Live Website URL</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Live Website URL</label>
             <input
               type="url"
               value={editing.projectUrl || ''}
               onChange={(e) => setEditing({ ...editing, projectUrl: e.target.value })}
               placeholder="https://..."
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Status</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Status</label>
             <select
               value={editing.status || 'active'}
               onChange={(e) => setEditing({ ...editing, status: e.target.value as 'active' | 'inactive' })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             >
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
@@ -448,9 +448,9 @@ export function PortfolioPanel() {
         </button>
       </div>
 
-      <div className="rounded-xl border border-emerald-200 bg-[#E7F6EC] overflow-hidden">
+      <div className="rounded-xl border border-emerald-200 bg-[#EBF8F0] overflow-hidden">
         <table className="w-full text-left text-sm">
-          <thead className="bg-[#DCFCE7] text-xs font-semibold text-[#0B291C] border-b border-emerald-200">
+          <thead className="bg-[#D9F3E3] text-xs font-semibold text-[#143B28] border-b border-emerald-200">
             <tr>
               <th className="px-4 py-3">Project</th>
               <th className="px-4 py-3">Category</th>
@@ -461,16 +461,16 @@ export function PortfolioPanel() {
           </thead>
           <tbody className="divide-y divide-emerald-200/70">
             {projects.map((p) => (
-              <tr key={p.id} className="hover:bg-[#DCFCE7]/60">
-                <td className="px-4 py-3 font-semibold text-[#0B291C]">{p.title}</td>
-                <td className="px-4 py-3 text-xs text-[#28523D]">{p.category}</td>
+              <tr key={p.id} className="hover:bg-[#D9F3E3]/60">
+                <td className="px-4 py-3 font-semibold text-[#143B28]">{p.title}</td>
+                <td className="px-4 py-3 text-xs text-[#2F5E46]">{p.category}</td>
                 <td className="px-4 py-3 text-xs text-[#16A34A]">{p.outcomeMetric || '—'}</td>
-                <td className="px-4 py-3 text-xs capitalize text-[#28523D]">{p.status}</td>
+                <td className="px-4 py-3 text-xs capitalize text-[#2F5E46]">{p.status}</td>
                 <td className="px-4 py-3 text-right space-x-2">
-                  <button type="button" onClick={() => setEditing(p)} className="p-1.5 text-[#3E6B53] hover:text-[#16A34A] cursor-pointer">
+                  <button type="button" onClick={() => setEditing(p)} className="p-1.5 text-[#47765E] hover:text-[#16A34A] cursor-pointer">
                     <Pencil className="w-4 h-4" />
                   </button>
-                  <button type="button" onClick={() => handleDelete(p.id)} className="p-1.5 text-[#3E6B53] hover:text-red-600 cursor-pointer">
+                  <button type="button" onClick={() => handleDelete(p.id)} className="p-1.5 text-[#47765E] hover:text-red-600 cursor-pointer">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </td>
@@ -533,52 +533,52 @@ export function TestimonialsPanel() {
 
   if (editing) {
     return (
-      <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#E7F6EC] p-6 space-y-4 max-w-xl">
+      <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-4 max-w-xl">
         <div className="flex items-center justify-between border-b border-emerald-200 pb-3">
-          <h2 className="font-display text-lg font-bold text-[#0B291C]">
+          <h2 className="font-display text-lg font-bold text-[#143B28]">
             {editing.id ? 'Edit Testimonial' : 'Add Testimonial'}
           </h2>
-          <button type="button" onClick={() => setEditing(null)} className="text-xs font-medium text-[#3E6B53] hover:text-[#0B291C] cursor-pointer">
+          <button type="button" onClick={() => setEditing(null)} className="text-xs font-medium text-[#47765E] hover:text-[#143B28] cursor-pointer">
             Cancel
           </button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Customer Name *</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Customer Name *</label>
             <input
               type="text"
               required
               value={editing.customerName || ''}
               onChange={(e) => setEditing({ ...editing, customerName: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Role</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Role</label>
             <input
               type="text"
               value={editing.role || ''}
               onChange={(e) => setEditing({ ...editing, role: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Company Name *</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Company Name *</label>
             <input
               type="text"
               required
               value={editing.companyName || ''}
               onChange={(e) => setEditing({ ...editing, companyName: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Star Rating</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Star Rating</label>
             <select
               value={editing.rating ?? 5}
               onChange={(e) => setEditing({ ...editing, rating: Number(e.target.value) })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             >
               {[5, 4, 3, 2, 1].map((r) => (
                 <option key={r} value={r}>{r} Stars</option>
@@ -588,13 +588,13 @@ export function TestimonialsPanel() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#0B291C] mb-1">Client Review *</label>
+          <label className="block text-xs font-semibold text-[#143B28] mb-1">Client Review *</label>
           <textarea
             rows={4}
             required
             value={editing.review || ''}
             onChange={(e) => setEditing({ ...editing, review: e.target.value })}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
           />
         </div>
 
@@ -628,9 +628,9 @@ export function TestimonialsPanel() {
         </button>
       </div>
 
-      <div className="rounded-xl border border-emerald-200 bg-[#E7F6EC] overflow-hidden">
+      <div className="rounded-xl border border-emerald-200 bg-[#EBF8F0] overflow-hidden">
         <table className="w-full text-left text-sm">
-          <thead className="bg-[#DCFCE7] text-xs font-semibold text-[#0B291C] border-b border-emerald-200">
+          <thead className="bg-[#D9F3E3] text-xs font-semibold text-[#143B28] border-b border-emerald-200">
             <tr>
               <th className="px-4 py-3">Client</th>
               <th className="px-4 py-3">Review Excerpt</th>
@@ -640,18 +640,18 @@ export function TestimonialsPanel() {
           </thead>
           <tbody className="divide-y divide-emerald-200/70">
             {items.map((item) => (
-              <tr key={item.id} className="hover:bg-[#DCFCE7]/60">
+              <tr key={item.id} className="hover:bg-[#D9F3E3]/60">
                 <td className="px-4 py-3">
-                  <div className="font-semibold text-[#0B291C]">{item.customerName}</div>
-                  <div className="text-xs text-[#3E6B53]">{item.companyName}</div>
+                  <div className="font-semibold text-[#143B28]">{item.customerName}</div>
+                  <div className="text-xs text-[#47765E]">{item.companyName}</div>
                 </td>
-                <td className="px-4 py-3 text-xs text-[#28523D] max-w-md truncate">{item.review}</td>
-                <td className="px-4 py-3 text-xs font-mono tabular-nums text-[#0B291C]">{item.rating}/5</td>
+                <td className="px-4 py-3 text-xs text-[#2F5E46] max-w-md truncate">{item.review}</td>
+                <td className="px-4 py-3 text-xs font-mono tabular-nums text-[#143B28]">{item.rating}/5</td>
                 <td className="px-4 py-3 text-right space-x-2">
-                  <button type="button" onClick={() => setEditing(item)} className="p-1.5 text-[#3E6B53] hover:text-[#16A34A] cursor-pointer">
+                  <button type="button" onClick={() => setEditing(item)} className="p-1.5 text-[#47765E] hover:text-[#16A34A] cursor-pointer">
                     <Pencil className="w-4 h-4" />
                   </button>
-                  <button type="button" onClick={() => handleDelete(item.id)} className="p-1.5 text-[#3E6B53] hover:text-red-600 cursor-pointer">
+                  <button type="button" onClick={() => handleDelete(item.id)} className="p-1.5 text-[#47765E] hover:text-red-600 cursor-pointer">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </td>

@@ -15,7 +15,7 @@ export function Footer() {
   ];
 
   return (
-    <footer className="bg-[#061810] text-emerald-100/85 border-t border-emerald-900">
+    <footer className="bg-[#114932] text-emerald-50/90 border-t border-emerald-700/50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-12">
           {/* Column 1: Company */}
@@ -23,7 +23,7 @@ export function Footer() {
             <Link to="/" className="inline-block">
               <BrandLogo variant="light" />
             </Link>
-            <p className="text-sm leading-relaxed text-emerald-100/80">
+            <p className="text-sm leading-relaxed text-emerald-50/85">
               {settings.footerDescription}
             </p>
           </div>
@@ -44,7 +44,7 @@ export function Footer() {
                 <li key={link.to}>
                   <Link
                     to={link.to}
-                    className="text-emerald-100/80 hover:text-[#34D399] transition-colors"
+                    className="text-emerald-50/85 hover:text-[#6EE7B7] transition-colors"
                   >
                     {link.label}
                   </Link>
@@ -60,18 +60,18 @@ export function Footer() {
               <li>
                 <a
                   href={`tel:${cleanTel}`}
-                  className="inline-flex items-center gap-2.5 text-emerald-100/85 hover:text-[#ECFDF5] transition-colors tabular-nums"
+                  className="inline-flex items-center gap-2.5 text-emerald-50/90 hover:text-[#ECFDF5] transition-colors tabular-nums"
                 >
-                  <Phone className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
+                  <Phone className="w-4 h-4 text-[#6EE7B7] shrink-0" aria-hidden="true" />
                   <span>{settings.phone}</span>
                 </a>
               </li>
               <li>
                 <a
                   href={`mailto:${settings.email}`}
-                  className="inline-flex items-center gap-2.5 text-emerald-100/85 hover:text-[#ECFDF5] transition-colors"
+                  className="inline-flex items-center gap-2.5 text-emerald-50/90 hover:text-[#ECFDF5] transition-colors"
                 >
-                  <Mail className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
+                  <Mail className="w-4 h-4 text-[#6EE7B7] shrink-0" aria-hidden="true" />
                   <span>{settings.email}</span>
                 </a>
               </li>
@@ -85,7 +85,7 @@ export function Footer() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={name}
-                    className="w-9 h-9 rounded-lg border border-emerald-800 bg-[#0B291C] flex items-center justify-center text-emerald-100 hover:text-[#ECFDF5] hover:border-[#16A34A] transition-colors"
+                    className="w-9 h-9 rounded-lg border border-emerald-600/60 bg-[#15593D] flex items-center justify-center text-emerald-50 hover:text-[#ECFDF5] hover:border-[#34D399] transition-colors"
                   >
                     <Icon className="w-4 h-4" />
                   </a>
@@ -95,7 +95,7 @@ export function Footer() {
                     to="/contact"
                     title={`${name} profile link can be configured in Admin Settings`}
                     aria-label={name}
-                    className="w-9 h-9 rounded-lg border border-emerald-800/80 bg-[#0B291C]/60 flex items-center justify-center text-emerald-200/80 hover:text-[#ECFDF5] hover:border-emerald-600 transition-colors"
+                    className="w-9 h-9 rounded-lg border border-emerald-600/50 bg-[#15593D]/80 flex items-center justify-center text-emerald-100/85 hover:text-[#ECFDF5] hover:border-emerald-400 transition-colors"
                   >
                     <Icon className="w-4 h-4" />
                   </Link>
@@ -107,8 +107,8 @@ export function Footer() {
           {/* Column 4: Address */}
           <div>
             <h3 className="font-display text-sm font-semibold text-[#ECFDF5] mb-4">Kolkata Office</h3>
-            <div className="flex items-start gap-2.5 text-sm leading-relaxed text-emerald-100/85">
-              <MapPin className="w-4 h-4 text-[#34D399] shrink-0 mt-1" aria-hidden="true" />
+            <div className="flex items-start gap-2.5 text-sm leading-relaxed text-emerald-50/90">
+              <MapPin className="w-4 h-4 text-[#6EE7B7] shrink-0 mt-1" aria-hidden="true" />
               <span>{settings.address}</span>
             </div>
             {settings.mapsUrl && (
@@ -116,7 +116,7 @@ export function Footer() {
                 href={settings.mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-block mt-4 text-xs font-medium text-[#34D399] hover:text-[#ECFDF5] transition-colors underline underline-offset-4"
+                className="inline-block mt-4 text-xs font-medium text-[#6EE7B7] hover:text-[#ECFDF5] transition-colors underline underline-offset-4"
               >
                 View on Google Maps
               </a>
@@ -124,7 +124,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 pt-8 border-t border-emerald-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-emerald-200/70">
+        <div className="mt-12 pt-8 border-t border-emerald-700/50 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-emerald-100/80">
           <p>
             © {year} {settings.companyName}. All rights reserved.
           </p>

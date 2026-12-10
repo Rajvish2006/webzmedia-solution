@@ -4,23 +4,23 @@
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-forest-950: #061810;
-  --color-forest-900: #0B291C;
-  --color-forest-800: #113B28;
+  --color-forest-950: #114932;
+  --color-forest-900: #15593D;
+  --color-forest-800: #1D7350;
   --color-emerald-600: #16A34A;
   --color-emerald-700: #15803D;
   --color-mint-400: #34D399;
   --color-whatsapp-500: #25D366;
-  --color-surface-sage: #E7F6EC;
-  --color-canvas-mint: #F2FBF5;
-  --color-ink-forest: #0B2418;
+  --color-surface-sage: #EBF8F0;
+  --color-canvas-mint: #F6FCF8;
+  --color-ink-forest: #143B28;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: #0B2418;
-    background-color: #F2FBF5;
+    color: #143B28;
+    background-color: #F6FCF8;
     scroll-behavior: smooth;
   }
 

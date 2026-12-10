@@ -35,8 +35,8 @@ export function Navbar() {
     <header
       className={`sticky top-0 z-40 w-full transition-colors duration-200 ${
         scrolled
-          ? 'bg-[#ECF9F0]/95 backdrop-blur-md border-b border-emerald-200 shadow-xs'
-          : 'bg-[#F2FBF5] border-b border-emerald-200/80'
+          ? 'bg-[#F0FAF4]/95 backdrop-blur-md border-b border-emerald-200 shadow-xs'
+          : 'bg-[#F6FCF8] border-b border-emerald-200/80'
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
@@ -55,8 +55,8 @@ export function Navbar() {
               className={({ isActive }) =>
                 `text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
                   isActive
-                    ? 'text-[#0B291C] border-[#16A34A]'
-                    : 'text-[#1E4732] border-transparent hover:text-[#0B291C] hover:border-emerald-300'
+                    ? 'text-[#143B28] border-[#16A34A]'
+                    : 'text-[#2F5E46] border-transparent hover:text-[#143B28] hover:border-emerald-300'
                 }`
               }
             >
@@ -69,7 +69,7 @@ export function Navbar() {
         <div className="hidden lg:flex items-center gap-5 shrink-0">
           <a
             href={`tel:${cleanTel}`}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0B291C] hover:text-[#16A34A] transition-colors whitespace-nowrap shrink-0 tabular-nums"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#143B28] hover:text-[#16A34A] transition-colors whitespace-nowrap shrink-0 tabular-nums"
           >
             <Phone className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
             <span>{settings.phone}</span>
@@ -86,7 +86,7 @@ export function Navbar() {
         <button
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
-          className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-lg text-[#0B291C] hover:bg-emerald-100/70 transition-colors"
+          className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-lg text-[#143B28] hover:bg-emerald-100/70 transition-colors"
           aria-expanded={mobileOpen}
           aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
         >
@@ -96,7 +96,7 @@ export function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="lg:hidden bg-[#F2FBF5] border-t border-emerald-200 px-4 py-5 space-y-4">
+        <div className="lg:hidden bg-[#F6FCF8] border-t border-emerald-200 px-4 py-5 space-y-4">
           <nav className="flex flex-col space-y-1" aria-label="Mobile navigation">
             {NAV_ITEMS.map((item) => (
               <NavLink
@@ -105,7 +105,7 @@ export function Navbar() {
                 end={item.to === '/'}
                 className={({ isActive }) =>
                   `px-3 py-2.5 rounded-lg text-base font-medium transition-colors ${
-                    isActive ? 'bg-[#DCFCE7] text-[#15803D]' : 'text-[#0B2418] hover:bg-[#E7F6EC]'
+                    isActive ? 'bg-[#D9F3E3] text-[#15803D]' : 'text-[#143B28] hover:bg-[#EBF8F0]'
                   }`
                 }
               >
@@ -116,7 +116,7 @@ export function Navbar() {
           <div className="pt-3 border-t border-emerald-200 flex flex-col gap-3">
             <a
               href={`tel:${cleanTel}`}
-              className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-[#0B291C] tabular-nums"
+              className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-[#143B28] tabular-nums"
             >
               <Phone className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
               <span>{settings.phone}</span>

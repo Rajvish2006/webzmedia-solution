@@ -41,15 +41,22 @@ Production-ready business website, enquiry management platform, and protected ad
 
 ## Deployment Guide
 
-### Option A: Single-Service Node Deployment (Render / Railway / Cloud Run / VPS)
+### Option A: One-Click Full-Stack Push on Vercel (Recommended)
+This repository includes `vercel.json` and the serverless Express entry point `/api/index.ts`, so pushing directly to GitHub/GitLab/Bitbucket and importing into Vercel deploys both the Vite React frontend and `/api/*` backend together:
+1. Push this repository to GitHub and import it in [Vercel](https://vercel.com/new).
+2. Vercel automatically detects `vercel.json` (`npm run build` -> `dist/` + `/api` serverless function).
+3. In **Project Settings -> Environment Variables**, add:
+   - `MONGODB_URI` (recommended for persistent production data across serverless invocations)
+   - `JWT_SECRET` and `JWT_REFRESH_SECRET` (random 32+ char strings)
+   - Optional: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (for persistent image uploads)
+   - Optional: `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASSWORD`, `EMAIL_FROM`
+4. Redeploy or visit `/api/health` to verify live status.
+
+### Option B: Single-Service Node Deployment (Render / Railway / Cloud Run / VPS)
 1. Set all environment variables from `.env.example` (`MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD`, `EMAIL_*`, `CLOUDINARY_*`, `NODE_ENV=production`).
 2. Build command: `npm install && npm run build`
 3. Start command: `npm start`
 4. Health check endpoint: `GET /api/health`
-
-### Option B: Split Deployment (Frontend on Vercel + Backend on Render/Railway)
-- **Backend**: Deploy `server.ts` + `/server` with `FRONTEND_URL` set to your Vercel domain.
-- **Frontend**: Deploy on Vercel with `VITE_API_URL` pointing to your backend service URL. Add `vercel.json` rewrite `{ "source": "/(.*)", "destination": "/" }` for SPA routing.
 
 ## REST API Summary
 

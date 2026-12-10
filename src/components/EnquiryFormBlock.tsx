@@ -127,14 +127,14 @@ export function EnquiryFormBlock({ defaultService = '', compact = false }: Enqui
 
   if (successInfo) {
     return (
-      <div className="rounded-xl border border-emerald-300 bg-[#DCFCE7] p-6 sm:p-8">
+      <div className="rounded-xl border border-emerald-300 bg-[#D9F3E3] p-6 sm:p-8">
         <div className="flex items-start gap-3">
           <CheckCircle2 className="w-6 h-6 text-[#15803D] shrink-0 mt-0.5" />
           <div>
-            <h3 className="font-display text-lg font-bold text-[#0B291C]">
+            <h3 className="font-display text-lg font-bold text-[#143B28]">
               Enquiry Received — {successInfo.code}
             </h3>
-            <p className="mt-2 text-sm text-[#0B2418]/85 leading-relaxed">
+            <p className="mt-2 text-sm text-[#2F5E46] leading-relaxed">
               Thank you for reaching out to Webz Media Solution. Our team has logged your request and will contact you within one business day.
             </p>
             {successInfo.emailDispatched && (
@@ -145,7 +145,7 @@ export function EnquiryFormBlock({ defaultService = '', compact = false }: Enqui
             <button
               type="button"
               onClick={() => setSuccessInfo(null)}
-              className="mt-5 px-4 py-2 text-sm font-semibold text-[#ECFDF5] bg-[#0B291C] hover:bg-[#16A34A] rounded-lg transition-colors cursor-pointer"
+              className="mt-5 px-4 py-2 text-sm font-semibold text-[#ECFDF5] bg-[#15593D] hover:bg-[#16A34A] rounded-lg transition-colors cursor-pointer"
             >
               Submit Another Enquiry
             </button>
@@ -181,7 +181,7 @@ export function EnquiryFormBlock({ defaultService = '', compact = false }: Enqui
 
       <div className={`grid grid-cols-1 ${compact ? 'sm:grid-cols-2' : 'md:grid-cols-2'} gap-4`}>
         <div>
-          <label htmlFor="enq-name" className="block text-sm font-medium text-[#0B291C] mb-1.5">
+          <label htmlFor="enq-name" className="block text-sm font-medium text-[#143B28] mb-1.5">
             Full Name <span className="text-red-600">*</span>
           </label>
           <input
@@ -191,12 +191,12 @@ export function EnquiryFormBlock({ defaultService = '', compact = false }: Enqui
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Subham Sengupta"
-            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418] focus:border-[#16A34A] focus:outline-none"
+            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="enq-email" className="block text-sm font-medium text-[#0B291C] mb-1.5">
+          <label htmlFor="enq-email" className="block text-sm font-medium text-[#143B28] mb-1.5">
             Email Address <span className="text-red-600">*</span>
           </label>
           <input
@@ -206,12 +206,12 @@ export function EnquiryFormBlock({ defaultService = '', compact = false }: Enqui
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@company.com"
-            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418] focus:border-[#16A34A] focus:outline-none"
+            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="enq-phone" className="block text-sm font-medium text-[#0B291C] mb-1.5">
+          <label htmlFor="enq-phone" className="block text-sm font-medium text-[#143B28] mb-1.5">
             Phone Number <span className="text-red-600">*</span>
           </label>
           <input
@@ -221,12 +221,12 @@ export function EnquiryFormBlock({ defaultService = '', compact = false }: Enqui
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="+91 98300 00000"
-            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418] focus:border-[#16A34A] focus:outline-none tabular-nums"
+            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none tabular-nums"
           />
         </div>
 
         <div>
-          <label htmlFor="enq-company" className="block text-sm font-medium text-[#0B291C] mb-1.5">
+          <label htmlFor="enq-company" className="block text-sm font-medium text-[#143B28] mb-1.5">
             Company Name
           </label>
           <input
@@ -235,19 +235,19 @@ export function EnquiryFormBlock({ defaultService = '', compact = false }: Enqui
             value={company}
             onChange={(e) => setCompany(e.target.value)}
             placeholder="Optional"
-            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418] focus:border-[#16A34A] focus:outline-none"
+            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="enq-service" className="block text-sm font-medium text-[#0B291C] mb-1.5">
+          <label htmlFor="enq-service" className="block text-sm font-medium text-[#143B28] mb-1.5">
             Interested Service <span className="text-red-600">*</span>
           </label>
           <select
             id="enq-service"
             value={service}
             onChange={(e) => setService(e.target.value)}
-            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418] focus:border-[#16A34A] focus:outline-none"
+            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
           >
             <option value="">Select a service...</option>
             {services.map((srv) => (
@@ -260,14 +260,14 @@ export function EnquiryFormBlock({ defaultService = '', compact = false }: Enqui
         </div>
 
         <div>
-          <label htmlFor="enq-budget" className="block text-sm font-medium text-[#0B291C] mb-1.5">
+          <label htmlFor="enq-budget" className="block text-sm font-medium text-[#143B28] mb-1.5">
             Budget Range
           </label>
           <select
             id="enq-budget"
             value={budget}
             onChange={(e) => setBudget(e.target.value)}
-            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418] focus:border-[#16A34A] focus:outline-none"
+            className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
           >
             {BUDGET_RANGES.map((range) => (
               <option key={range} value={range}>
@@ -279,7 +279,7 @@ export function EnquiryFormBlock({ defaultService = '', compact = false }: Enqui
       </div>
 
       <div>
-        <label htmlFor="enq-message" className="block text-sm font-medium text-[#0B291C] mb-1.5">
+        <label htmlFor="enq-message" className="block text-sm font-medium text-[#143B28] mb-1.5">
           Project Details <span className="text-red-600">*</span>
         </label>
         <textarea
@@ -289,13 +289,13 @@ export function EnquiryFormBlock({ defaultService = '', compact = false }: Enqui
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Tell us about your business goals, WhatsApp/Meta requirements, or website URL..."
-          className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418] focus:border-[#16A34A] focus:outline-none"
+          className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
         />
       </div>
 
       {/* Security Math CAPTCHA */}
-      <div className="rounded-lg border border-emerald-200 bg-[#E7F6EC] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm text-[#0B291C]">
+      <div className="rounded-lg border border-emerald-200 bg-[#EBF8F0] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-sm text-[#143B28]">
           <span className="font-medium">Security Check:</span>
           <span className="font-mono font-semibold text-[#15803D]">
             {captcha ? captcha.question : 'Loading...'}
@@ -304,7 +304,7 @@ export function EnquiryFormBlock({ defaultService = '', compact = false }: Enqui
             type="button"
             onClick={loadCaptcha}
             title="Refresh question"
-            className="p-1 text-[#2E5B42] hover:text-[#0B291C] transition-colors"
+            className="p-1 text-[#2F5E46] hover:text-[#143B28] transition-colors"
             aria-label="Refresh verification question"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -318,7 +318,7 @@ export function EnquiryFormBlock({ defaultService = '', compact = false }: Enqui
           onChange={(e) => setCaptchaAnswer(e.target.value)}
           placeholder="Enter answer"
           aria-label="Verification answer"
-          className="w-full sm:w-36 px-3 py-1.5 text-sm rounded-md border border-emerald-300 bg-[#F2FBF5] text-[#0B2418] tabular-nums focus:border-[#16A34A] focus:outline-none"
+          className="w-full sm:w-36 px-3 py-1.5 text-sm rounded-md border border-emerald-300 bg-[#F6FCF8] text-[#143B28] tabular-nums focus:border-[#16A34A] focus:outline-none"
         />
       </div>
 

@@ -37,14 +37,14 @@ export function ImageUploadField({
 
   return (
     <div className="space-y-1.5">
-      <label className="block text-xs font-semibold text-[#0B291C]">{label}</label>
+      <label className="block text-xs font-semibold text-[#143B28]">{label}</label>
       <div className="flex items-center gap-2">
         <input
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="flex-1 px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418] focus:border-[#16A34A] focus:outline-none"
+          className="flex-1 px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
         />
         <input
           ref={inputRef}
@@ -57,7 +57,7 @@ export function ImageUploadField({
           type="button"
           disabled={uploading}
           onClick={() => inputRef.current?.click()}
-          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-emerald-300 bg-[#DCFCE7] text-[#0B291C] hover:border-[#16A34A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-emerald-300 bg-[#D9F3E3] text-[#143B28] hover:border-[#16A34A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Upload className="w-3.5 h-3.5" />
           <span>{uploading ? 'Uploading...' : 'Upload'}</span>
@@ -67,7 +67,7 @@ export function ImageUploadField({
             type="button"
             onClick={() => onChange('')}
             title="Clear image"
-            className="p-2 rounded-lg border border-emerald-200 text-[#3E6B53] hover:text-red-600 cursor-pointer"
+            className="p-2 rounded-lg border border-emerald-200 text-[#47765E] hover:text-red-600 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -77,7 +77,7 @@ export function ImageUploadField({
       {error && <p className="text-xs text-red-600">{error}</p>}
 
       {value && (
-        <div className="mt-2 w-28 h-20 rounded-lg border border-emerald-200 overflow-hidden bg-[#F2FBF5]">
+        <div className="mt-2 w-28 h-20 rounded-lg border border-emerald-200 overflow-hidden bg-[#F6FCF8]">
           <img
             src={value}
             alt="Preview"

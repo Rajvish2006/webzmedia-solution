@@ -1,117 +1,11 @@
-import cors from 'cors';
-import express, { NextFunction, Request, Response } from 'express';
-import fs from 'fs';
-import helmet from 'helmet';
 import path from 'path';
+import express from 'express';
 import { createServer as createViteServer } from 'vite';
-import { connectDatabase } from './server/config/db.js';
+import { attachErrorHandler, createApp } from './server/app.js';
 import { env } from './server/config/env.js';
-import { sanitizeBodyMiddleware } from './server/middleware/auth.js';
-import { createApiRouter } from './server/routes/apiRoutes.js';
-import { db } from './server/services/dataStore.js';
-import { UPLOADS_DIR } from './server/services/mediaService.js';
 
 async function startServer() {
-  const { mode: dbMode } = await connectDatabase();
-  const app = express();
-
-  app.set('trust proxy', 1);
-
-  app.use(
-    helmet({
-      contentSecurityPolicy: false,
-      crossOriginEmbedderPolicy: false,
-    })
-  );
-
-  const allowedOrigins = new Set(
-    [env.appUrl, env.frontendUrl, 'http://localhost:3000', 'http://127.0.0.1:3000'].filter(Boolean)
-  );
-
-  app.use(
-    cors({
-      origin: (origin, callback) => {
-        if (!origin || allowedOrigins.has(origin) || env.nodeEnv !== 'production') {
-          callback(null, true);
-        } else {
-          callback(new Error('CORS policy blocked this origin.'));
-        }
-      },
-      credentials: true,
-    })
-  );
-
-  app.use(express.json({ limit: '2mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '2mb' }));
-  app.use(sanitizeBodyMiddleware);
-
-  // Uploaded media directory
-  if (!fs.existsSync(UPLOADS_DIR)) {
-    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-  }
-  app.use('/uploads', express.static(UPLOADS_DIR));
-
-  // REST API
-  app.use('/api', createApiRouter(dbMode));
-
-  // Dynamic robots.txt
-  app.get('/robots.txt', (req, res) => {
-    const baseUrl = `${req.protocol}://${req.get('host')}`;
-    res.type('text/plain').send(
-      [
-        'User-agent: *',
-        'Allow: /',
-        'Disallow: /admin',
-        'Disallow: /api/',
-        `Sitemap: ${baseUrl}/sitemap.xml`,
-      ].join('\n')
-    );
-  });
-
-  // Dynamic XML Sitemap
-  app.get('/sitemap.xml', async (req, res) => {
-    const baseUrl = `${req.protocol}://${req.get('host')}`;
-    const [services, blogs, portfolio] = await Promise.all([
-      db.listServices(false),
-      db.listBlogs(false),
-      db.listPortfolio(false),
-    ]);
-
-    const staticPaths = [
-      '/',
-      '/about',
-      '/services',
-      '/pricing',
-      '/portfolio',
-      '/blog',
-      '/contact',
-      '/enquiry',
-      '/privacy-policy',
-      '/terms-and-conditions',
-      '/refund-policy',
-    ];
-
-    const urls = [
-      ...staticPaths.map((p) => ({ loc: `${baseUrl}${p}`, lastmod: new Date().toISOString() })),
-      ...services.map((s) => ({ loc: `${baseUrl}/services/${s.slug}`, lastmod: s.updatedAt })),
-      ...blogs.map((b) => ({ loc: `${baseUrl}/blog/${b.slug}`, lastmod: b.updatedAt })),
-      ...portfolio.map((p) => ({ loc: `${baseUrl}/portfolio/${p.slug}`, lastmod: p.updatedAt })),
-    ];
-
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls
-  .map(
-    (u) => `  <url>
-    <loc>${u.loc}</loc>
-    <lastmod>${new Date(u.lastmod).toISOString().split('T')[0]}</lastmod>
-  </url>`
-  )
-  .join('\n')}
-</urlset>`;
-
-    res.type('application/xml').send(xml);
-  });
+  const { app, dbMode } = await createApp();
 
   // Vite middleware in dev, static build in production
   if (env.nodeEnv !== 'production') {
@@ -128,11 +22,7 @@ ${urls
     });
   }
 
-  // Centralized error handler
-  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-    console.error('[Server Error]:', err.message);
-    res.status(500).json({ message: 'An unexpected server error occurred.' });
-  });
+  attachErrorHandler(app);
 
   app.listen(env.port, '0.0.0.0', () => {
     console.info(`Webz Media Solution server listening on port ${env.port} (${dbMode})`);

@@ -39,15 +39,15 @@ export function PortfolioPage() {
         canonicalPath="/portfolio"
       />
 
-      <section className="bg-gradient-to-br from-[#061810] via-[#0B291C] to-[#113B28] text-[#ECFDF5] py-14 lg:py-20">
+      <section className="bg-gradient-to-br from-[#114932] via-[#15593D] to-[#1D7350] text-[#ECFDF5] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#34D399] mb-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#6EE7B7] mb-2">
             Portfolio
           </p>
           <h1 className="font-display text-3xl sm:text-5xl font-bold text-[#ECFDF5] tracking-tight max-w-3xl">
             Selected Client Websites &amp; Growth Campaigns
           </h1>
-          <p className="mt-4 text-base sm:text-lg text-emerald-100/85 max-w-2xl leading-relaxed">
+          <p className="mt-4 text-base sm:text-lg text-emerald-50/90 max-w-2xl leading-relaxed">
             A closer look at how we help businesses modernize their web architecture and reduce acquisition costs.
           </p>
 
@@ -60,7 +60,7 @@ export function PortfolioPage() {
                 className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   category === cat
                     ? 'bg-[#16A34A] text-[#ECFDF5] border-[#16A34A]'
-                    : 'bg-[#092217]/80 text-emerald-100 border-emerald-800 hover:border-[#34D399]'
+                    : 'bg-[#196646]/85 text-emerald-50 border-emerald-500/50 hover:border-[#6EE7B7]'
                 }`}
               >
                 {cat}
@@ -70,14 +70,14 @@ export function PortfolioPage() {
         </div>
       </section>
 
-      <section className="py-16 lg:py-20 bg-[#F2FBF5]">
+      <section className="py-16 lg:py-20 bg-[#F6FCF8]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               {Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-96 rounded-xl border border-emerald-200 bg-[#E7F6EC] animate-pulse"
+                  className="h-96 rounded-xl border border-emerald-200 bg-[#EBF8F0] animate-pulse"
                 />
               ))}
             </div>
@@ -86,11 +86,11 @@ export function PortfolioPage() {
               {filtered.map((project) => (
                 <article
                   key={project.id}
-                  className="rounded-2xl border border-emerald-200 bg-[#E7F6EC]/85 overflow-hidden flex flex-col"
+                  className="rounded-2xl border border-emerald-200 bg-[#EBF8F0]/90 overflow-hidden flex flex-col"
                 >
                   <Link
                     to={`/portfolio/${project.slug}`}
-                    className="aspect-[4/3] block overflow-hidden bg-[#DCFCE7]"
+                    className="aspect-[4/3] block overflow-hidden bg-[#D9F3E3]"
                   >
                     <SafeImage
                       src={project.thumbnail}
@@ -101,7 +101,7 @@ export function PortfolioPage() {
                   </Link>
                   <div className="p-6 flex-1 flex flex-col justify-between">
                     <div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#28523D] mb-2">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#2F5E46] mb-2">
                         <span>{project.category}</span>
                         {project.outcomeMetric && (
                           <>
@@ -112,7 +112,7 @@ export function PortfolioPage() {
                           </>
                         )}
                       </div>
-                      <h2 className="font-display text-xl font-bold text-[#0B291C]">
+                      <h2 className="font-display text-xl font-bold text-[#143B28]">
                         <Link
                           to={`/portfolio/${project.slug}`}
                           className="hover:text-[#16A34A] transition-colors"
@@ -120,7 +120,7 @@ export function PortfolioPage() {
                           {project.title}
                         </Link>
                       </h2>
-                      <p className="mt-2.5 text-sm text-[#0B2418]/80 leading-relaxed">
+                      <p className="mt-2.5 text-sm text-[#2F5E46] leading-relaxed">
                         {project.description}
                       </p>
                     </div>
@@ -128,7 +128,7 @@ export function PortfolioPage() {
                     <div className="mt-6 pt-4 border-t border-emerald-200/80 flex items-center justify-between">
                       <Link
                         to={`/portfolio/${project.slug}`}
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#15803D] hover:text-[#0B291C]"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#15803D] hover:text-[#143B28]"
                       >
                         <span>View Case Study</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -138,7 +138,7 @@ export function PortfolioPage() {
                           href={project.projectUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[#28523D] hover:text-[#0B291C]"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#2F5E46] hover:text-[#143B28]"
                         >
                           <span>Live Website</span>
                           <ExternalLink className="w-3.5 h-3.5" />

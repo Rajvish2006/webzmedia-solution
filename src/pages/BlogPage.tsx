@@ -48,9 +48,9 @@ export function BlogPage() {
         canonicalPath="/blog"
       />
 
-      <section className="bg-gradient-to-br from-[#061810] via-[#0B291C] to-[#113B28] text-[#ECFDF5] py-14 lg:py-20">
+      <section className="bg-gradient-to-br from-[#114932] via-[#15593D] to-[#1D7350] text-[#ECFDF5] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#34D399] mb-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#6EE7B7] mb-2">
             Blog &amp; Resources
           </p>
           <h1 className="font-display text-3xl sm:text-5xl font-bold text-[#ECFDF5] tracking-tight max-w-3xl">
@@ -67,7 +67,7 @@ export function BlogPage() {
                   className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     category === cat
                       ? 'bg-[#16A34A] text-[#ECFDF5] border-[#16A34A]'
-                      : 'bg-[#081F15]/85 text-[#D1FAE5] border-emerald-800 hover:border-[#34D399]'
+                      : 'bg-[#196646]/85 text-[#D1FAE5] border-emerald-500/50 hover:border-[#6EE7B7]'
                   }`}
                 >
                   {cat}
@@ -82,33 +82,33 @@ export function BlogPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search articles..."
-                className="w-full pl-9 pr-3.5 py-2 text-sm rounded-lg border border-emerald-800 bg-[#081F15]/90 text-[#ECFDF5] placeholder:text-[#A7F3D0]/60 focus:border-[#34D399] focus:outline-none"
+                className="w-full pl-9 pr-3.5 py-2 text-sm rounded-lg border border-emerald-500/50 bg-[#196646]/90 text-[#ECFDF5] placeholder:text-[#A7F3D0]/70 focus:border-[#6EE7B7] focus:outline-none"
               />
             </div>
           </div>
         </div>
       </section>
 
-      <section className="py-16 lg:py-20 bg-[#F2FBF5]">
+      <section className="py-16 lg:py-20 bg-[#F6FCF8]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="h-80 rounded-xl border border-emerald-200 bg-[#E7F6EC] animate-pulse" />
+                <div key={i} className="h-80 rounded-xl border border-emerald-200 bg-[#EBF8F0] animate-pulse" />
               ))}
             </div>
           ) : filtered.length === 0 ? (
-            <div className="rounded-xl border border-emerald-200 bg-[#E7F6EC] p-12 text-center">
-              <p className="text-base text-[#28523D]">No articles matched your current filter.</p>
+            <div className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-12 text-center">
+              <p className="text-base text-[#2F5E46]">No articles matched your current filter.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {filtered.map((post) => (
                 <article
                   key={post.id}
-                  className="rounded-xl border border-emerald-200 bg-[#E7F6EC] overflow-hidden flex flex-col hover:border-[#16A34A] transition-colors"
+                  className="rounded-xl border border-emerald-200 bg-[#EBF8F0] overflow-hidden flex flex-col hover:border-[#16A34A] transition-colors"
                 >
-                  <Link to={`/blog/${post.slug}`} className="aspect-[4/3] block overflow-hidden bg-[#DCFCE7]">
+                  <Link to={`/blog/${post.slug}`} className="aspect-[4/3] block overflow-hidden bg-[#D9F3E3]">
                     <SafeImage
                       src={post.featuredImage}
                       alt={post.title}
@@ -118,7 +118,7 @@ export function BlogPage() {
                   </Link>
                   <div className="p-6 flex-1 flex flex-col justify-between">
                     <div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#3E6B53] mb-2">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#47765E] mb-2">
                         <span>{post.category}</span>
                         <span aria-hidden="true">·</span>
                         <span>{post.author}</span>
@@ -131,12 +131,12 @@ export function BlogPage() {
                           })}
                         </time>
                       </div>
-                      <h2 className="font-display text-lg font-bold text-[#0B291C] leading-snug">
+                      <h2 className="font-display text-lg font-bold text-[#143B28] leading-snug">
                         <Link to={`/blog/${post.slug}`} className="hover:text-[#16A34A] transition-colors">
                           {post.title}
                         </Link>
                       </h2>
-                      <p className="mt-2.5 text-sm text-[#28523D] leading-relaxed line-clamp-3">
+                      <p className="mt-2.5 text-sm text-[#2F5E46] leading-relaxed line-clamp-3">
                         {post.excerpt}
                       </p>
                     </div>

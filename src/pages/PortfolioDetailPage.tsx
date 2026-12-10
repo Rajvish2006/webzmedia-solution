@@ -28,8 +28,8 @@ export function PortfolioDetailPage() {
   if (loading) {
     return (
       <div className="max-w-5xl mx-auto px-4 py-20">
-        <div className="h-10 w-64 bg-[#E7F6EC] rounded animate-pulse mb-4" />
-        <div className="h-80 w-full bg-[#E7F6EC] rounded-xl animate-pulse" />
+        <div className="h-10 w-64 bg-[#EBF8F0] rounded animate-pulse mb-4" />
+        <div className="h-80 w-full bg-[#EBF8F0] rounded-xl animate-pulse" />
       </div>
     );
   }
@@ -37,7 +37,7 @@ export function PortfolioDetailPage() {
   if (notFound || !project) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-24 text-center">
-        <h1 className="font-display text-3xl font-bold text-[#0B291C]">Project Not Found</h1>
+        <h1 className="font-display text-3xl font-bold text-[#143B28]">Project Not Found</h1>
         <Link
           to="/portfolio"
           className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#ECFDF5] bg-[#16A34A] rounded-lg"
@@ -58,17 +58,17 @@ export function PortfolioDetailPage() {
         ogImage={project.thumbnail}
       />
 
-      <section className="bg-gradient-to-br from-[#061810] via-[#0B291C] to-[#113B28] text-[#ECFDF5] py-14 lg:py-20">
+      <section className="bg-gradient-to-br from-[#114932] via-[#15593D] to-[#1D7350] text-[#ECFDF5] py-14 lg:py-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <Link
             to="/portfolio"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#34D399] hover:text-[#ECFDF5] mb-6 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6EE7B7] hover:text-[#ECFDF5] mb-6 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Portfolio</span>
           </Link>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-200/75 mb-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-100/85 mb-3">
             <span>{project.category}</span>
             {project.clientName && (
               <>
@@ -79,7 +79,7 @@ export function PortfolioDetailPage() {
             {project.outcomeMetric && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="font-semibold text-[#25D366]">{project.outcomeMetric}</span>
+                <span className="font-semibold text-[#4ADE80]">{project.outcomeMetric}</span>
               </>
             )}
           </div>
@@ -102,7 +102,7 @@ export function PortfolioDetailPage() {
             )}
             <Link
               to={`/enquiry?service=${encodeURIComponent(project.category)}`}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#ECFDF5] border border-emerald-700 hover:border-[#34D399] rounded-lg transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#ECFDF5] border border-emerald-400/60 hover:border-[#6EE7B7] rounded-lg transition-colors"
             >
               <span>Request Similar Solution</span>
               <ArrowRight className="w-4 h-4" />
@@ -111,9 +111,9 @@ export function PortfolioDetailPage() {
         </div>
       </section>
 
-      <section className="py-14 lg:py-20 bg-[#F2FBF5]">
+      <section className="py-14 lg:py-20 bg-[#F6FCF8]">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-          <div className="aspect-[16/10] rounded-xl overflow-hidden border border-emerald-200 bg-[#E7F6EC]">
+          <div className="aspect-[16/10] rounded-xl overflow-hidden border border-emerald-200 bg-[#EBF8F0]">
             <SafeImage
               src={project.thumbnail}
               alt={project.title}
@@ -123,11 +123,11 @@ export function PortfolioDetailPage() {
           </div>
 
           <div className="max-w-3xl space-y-4">
-            <h2 className="font-display text-2xl font-bold text-[#0B291C]">
+            <h2 className="font-display text-2xl font-bold text-[#143B28]">
               Project Overview &amp; Approach
             </h2>
             {project.description.split('\n\n').map((para, idx) => (
-              <p key={idx} className="text-base text-[#0B2418]/85 leading-relaxed">
+              <p key={idx} className="text-base text-[#2F5E46] leading-relaxed">
                 {para}
               </p>
             ))}

@@ -5,7 +5,7 @@ import { Navbar } from '../components/Navbar';
 
 export function PublicLayout() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#F2FBF5] text-[#0B2418]">
+    <div className="min-h-screen flex flex-col bg-[#F6FCF8] text-[#143B28]">
       <Navbar />
       <main className="flex-1">
         <Outlet />

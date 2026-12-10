@@ -17,15 +17,15 @@ export function EnquiryPage() {
         canonicalPath="/enquiry"
       />
 
-      <section className="bg-gradient-to-br from-[#061810] via-[#0B291C] to-[#113B28] text-[#ECFDF5] py-14 lg:py-16">
+      <section className="bg-gradient-to-br from-[#114932] via-[#15593D] to-[#1D7350] text-[#ECFDF5] py-14 lg:py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#34D399] mb-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#6EE7B7] mb-2">
             Project Enquiry
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#ECFDF5] tracking-tight">
             Request a Free Consultation &amp; Custom Quote
           </h1>
-          <p className="mt-3 text-base text-[#D1FAE5]/85 leading-relaxed">
+          <p className="mt-3 text-base text-emerald-50/90 leading-relaxed">
             {packageParam
               ? `Selected package: ${packageParam}. Tell us about your business goals so we can tailor the exact scope.`
               : 'Share your goals, timeline, and preferred budget. We will reply with a practical plan and transparent estimate.'}
@@ -33,9 +33,9 @@ export function EnquiryPage() {
         </div>
       </section>
 
-      <section className="py-12 lg:py-16 bg-[#F2FBF5]">
+      <section className="py-12 lg:py-16 bg-[#F6FCF8]">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-xl border border-emerald-200 bg-[#E7F6EC] p-6 sm:p-8">
+          <div className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 sm:p-8">
             <EnquiryFormBlock defaultService={serviceParam} />
           </div>
         </div>

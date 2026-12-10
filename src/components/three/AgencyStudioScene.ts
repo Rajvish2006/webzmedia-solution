@@ -13,9 +13,9 @@ export type StudioViewMode = 'studio' | 'exploded' | 'architecture';
 export type StudioFinish = 'sage' | 'forest' | 'emerald';
 
 const FINISH_COLORS: Record<StudioFinish, { primary: number; metalness: number; roughness: number }> = {
-  sage: { primary: 0xd1e7d8, metalness: 0.85, roughness: 0.22 },
-  forest: { primary: 0x0f3524, metalness: 0.76, roughness: 0.24 },
-  emerald: { primary: 0x16a34a, metalness: 0.72, roughness: 0.22 },
+  sage: { primary: 0xdcfce7, metalness: 0.8, roughness: 0.2 },
+  forest: { primary: 0x196144, metalness: 0.72, roughness: 0.24 },
+  emerald: { primary: 0x22c55e, metalness: 0.68, roughness: 0.22 },
 };
 
 const _vec3A = new THREE.Vector3();
@@ -103,7 +103,7 @@ export class AgencyStudioController {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.22;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
@@ -119,10 +119,10 @@ export class AgencyStudioController {
 
     container.appendChild(this.renderer.domElement);
 
-    // Rich deep forest obsidian backdrop matching the emerald hero stage
+    // Luminous botanical emerald backdrop matching the lighter hero stage
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x061810);
-    this.scene.fog = new THREE.Fog(0x061810, 9, 19);
+    this.scene.background = new THREE.Color(0x114932);
+    this.scene.fog = new THREE.Fog(0x114932, 9.5, 20);
 
     const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -189,10 +189,10 @@ export class AgencyStudioController {
   }
 
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight(0xd1fae5, 0x061810, 0.95);
+    const hemi = new THREE.HemisphereLight(0xecfdf5, 0x165e40, 1.15);
     this.scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.1);
+    const keyLight = new THREE.DirectionalLight(0xfffbeb, 2.35);
     keyLight.position.set(4.5, 6.2, 4.8);
     if (!this.isSoftwareGl) {
       keyLight.castShadow = true;
@@ -208,7 +208,7 @@ export class AgencyStudioController {
     }
     this.scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x34d399, 1.45);
+    const rimLight = new THREE.DirectionalLight(0x6ee7b7, 1.6);
     rimLight.position.set(-4.5, 3.2, -3.5);
     this.scene.add(rimLight);
   }
@@ -253,9 +253,9 @@ export class AgencyStudioController {
 
     const pedestalGeo = new THREE.CylinderGeometry(1.48, 1.65, 0.14, 48);
     const pedestalMat = new THREE.MeshStandardMaterial({
-      color: 0x0f3323,
-      roughness: 0.46,
-      metalness: 0.45,
+      color: 0x196144,
+      roughness: 0.42,
+      metalness: 0.42,
     });
     const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
     pedestal.position.y = -1.33;

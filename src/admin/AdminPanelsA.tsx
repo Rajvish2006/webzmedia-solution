@@ -20,7 +20,7 @@ export function OverviewPanel({ onNavigate }: { onNavigate: (tab: string) => voi
     return (
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-28 rounded-xl border border-emerald-200 bg-[#E7F6EC] animate-pulse" />
+          <div key={i} className="h-28 rounded-xl border border-emerald-200 bg-[#EBF8F0] animate-pulse" />
         ))}
       </div>
     );
@@ -46,19 +46,19 @@ export function OverviewPanel({ onNavigate }: { onNavigate: (tab: string) => voi
             key={c.label}
             type="button"
             onClick={() => onNavigate(c.tab)}
-            className="text-left rounded-xl border border-emerald-200 bg-[#E7F6EC] p-5 hover:border-[#16A34A] transition-colors cursor-pointer"
+            className="text-left rounded-xl border border-emerald-200 bg-[#EBF8F0] p-5 hover:border-[#16A34A] transition-colors cursor-pointer"
           >
-            <div className="text-xs font-medium text-[#3E6B53]">{c.label}</div>
-            <div className="mt-2 font-display text-3xl font-bold text-[#0B291C] tabular-nums">
+            <div className="text-xs font-medium text-[#47765E]">{c.label}</div>
+            <div className="mt-2 font-display text-3xl font-bold text-[#143B28] tabular-nums">
               {c.value}
             </div>
           </button>
         ))}
       </div>
 
-      <div className="rounded-xl border border-emerald-200 bg-[#E7F6EC] overflow-hidden">
+      <div className="rounded-xl border border-emerald-200 bg-[#EBF8F0] overflow-hidden">
         <div className="px-6 py-4 border-b border-emerald-200 flex items-center justify-between">
-          <h2 className="font-display text-base font-bold text-[#0B291C]">Recent Enquiries</h2>
+          <h2 className="font-display text-base font-bold text-[#143B28]">Recent Enquiries</h2>
           <button
             type="button"
             onClick={() => onNavigate('enquiries')}
@@ -68,13 +68,13 @@ export function OverviewPanel({ onNavigate }: { onNavigate: (tab: string) => voi
           </button>
         </div>
         {stats.recentEnquiries.length === 0 ? (
-          <div className="p-8 text-center text-sm text-[#3E6B53]">
+          <div className="p-8 text-center text-sm text-[#47765E]">
             No enquiries submitted yet. Enquiries sent via the website contact or enquiry form will appear here.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#DCFCE7] text-xs font-semibold text-[#0B291C] border-b border-emerald-200">
+              <thead className="bg-[#D9F3E3] text-xs font-semibold text-[#143B28] border-b border-emerald-200">
                 <tr>
                   <th className="px-4 py-3">Code</th>
                   <th className="px-4 py-3">Customer</th>
@@ -85,12 +85,12 @@ export function OverviewPanel({ onNavigate }: { onNavigate: (tab: string) => voi
               </thead>
               <tbody className="divide-y divide-emerald-200/70">
                 {stats.recentEnquiries.map((enq) => (
-                  <tr key={enq.id} className="hover:bg-[#DCFCE7]/60">
+                  <tr key={enq.id} className="hover:bg-[#D9F3E3]/60">
                     <td className="px-4 py-3 font-mono text-xs text-[#16A34A]">{enq.enquiryCode}</td>
-                    <td className="px-4 py-3 font-medium text-[#0B291C]">{enq.name}</td>
-                    <td className="px-4 py-3 text-[#28523D]">{enq.service}</td>
-                    <td className="px-4 py-3 text-xs font-semibold text-[#0B291C]">{enq.status}</td>
-                    <td className="px-4 py-3 text-right text-xs text-[#3E6B53] tabular-nums">
+                    <td className="px-4 py-3 font-medium text-[#143B28]">{enq.name}</td>
+                    <td className="px-4 py-3 text-[#2F5E46]">{enq.service}</td>
+                    <td className="px-4 py-3 text-xs font-semibold text-[#143B28]">{enq.status}</td>
+                    <td className="px-4 py-3 text-right text-xs text-[#47765E] tabular-nums">
                       {new Date(enq.createdAt).toLocaleDateString('en-IN')}
                     </td>
                   </tr>
@@ -166,8 +166,8 @@ export function EnquiriesPanel() {
               onClick={() => setFilter(st)}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
                 filter === st
-                  ? 'bg-[#0B291C] text-[#ECFDF5] border-[#0B291C]'
-                  : 'bg-[#E7F6EC] text-[#0B291C] border-emerald-200'
+                  ? 'bg-[#143B28] text-[#ECFDF5] border-[#143B28]'
+                  : 'bg-[#EBF8F0] text-[#143B28] border-emerald-200'
               }`}
             >
               {st}
@@ -177,15 +177,15 @@ export function EnquiriesPanel() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 rounded-xl border border-emerald-200 bg-[#E7F6EC] overflow-hidden">
+        <div className="lg:col-span-7 rounded-xl border border-emerald-200 bg-[#EBF8F0] overflow-hidden">
           {loading ? (
-            <div className="p-8 text-sm text-[#3E6B53]">Loading enquiries...</div>
+            <div className="p-8 text-sm text-[#47765E]">Loading enquiries...</div>
           ) : filtered.length === 0 ? (
-            <div className="p-10 text-center text-sm text-[#3E6B53]">No enquiries in this status.</div>
+            <div className="p-10 text-center text-sm text-[#47765E]">No enquiries in this status.</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-[#DCFCE7] text-xs font-semibold text-[#0B291C] border-b border-emerald-200">
+                <thead className="bg-[#D9F3E3] text-xs font-semibold text-[#143B28] border-b border-emerald-200">
                   <tr>
                     <th className="px-4 py-3">Lead</th>
                     <th className="px-4 py-3">Service</th>
@@ -198,15 +198,15 @@ export function EnquiriesPanel() {
                     <tr
                       key={enq.id}
                       onClick={() => openEnquiry(enq)}
-                      className={`cursor-pointer hover:bg-[#DCFCE7]/60 ${
-                        selected?.id === enq.id ? 'bg-[#DCFCE7]' : ''
+                      className={`cursor-pointer hover:bg-[#D9F3E3]/60 ${
+                        selected?.id === enq.id ? 'bg-[#D9F3E3]' : ''
                       }`}
                     >
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-[#0B291C]">{enq.name}</div>
-                        <div className="text-xs text-[#3E6B53]">{enq.phone} · {enq.enquiryCode}</div>
+                        <div className="font-semibold text-[#143B28]">{enq.name}</div>
+                        <div className="text-xs text-[#47765E]">{enq.phone} · {enq.enquiryCode}</div>
                       </td>
-                      <td className="px-4 py-3 text-xs text-[#28523D]">{enq.service}</td>
+                      <td className="px-4 py-3 text-xs text-[#2F5E46]">{enq.service}</td>
                       <td className="px-4 py-3 text-xs font-semibold text-[#16A34A]">{enq.status}</td>
                       <td className="px-4 py-3 text-right">
                         <button
@@ -215,7 +215,7 @@ export function EnquiriesPanel() {
                             e.stopPropagation();
                             handleDelete(enq.id);
                           }}
-                          className="p-1.5 text-[#3E6B53] hover:text-red-600 cursor-pointer"
+                          className="p-1.5 text-[#47765E] hover:text-red-600 cursor-pointer"
                           title="Delete enquiry"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -231,18 +231,18 @@ export function EnquiriesPanel() {
 
         <div className="lg:col-span-5">
           {selected ? (
-            <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#E7F6EC] p-6 space-y-4">
+            <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-4">
               <div className="flex items-center justify-between border-b border-emerald-200 pb-3">
                 <div>
                   <span className="font-mono text-xs text-[#16A34A]">{selected.enquiryCode}</span>
-                  <h3 className="font-display text-lg font-bold text-[#0B291C]">{selected.name}</h3>
+                  <h3 className="font-display text-lg font-bold text-[#143B28]">{selected.name}</h3>
                 </div>
-                <span className="text-xs text-[#3E6B53] tabular-nums">
+                <span className="text-xs text-[#47765E] tabular-nums">
                   {new Date(selected.createdAt).toLocaleString('en-IN')}
                 </span>
               </div>
 
-              <div className="text-xs space-y-1.5 text-[#28523D]">
+              <div className="text-xs space-y-1.5 text-[#2F5E46]">
                 <div><strong>Email:</strong> {selected.email}</div>
                 <div><strong>Phone:</strong> {selected.phone}</div>
                 <div><strong>Company:</strong> {selected.company || '—'}</div>
@@ -250,16 +250,16 @@ export function EnquiriesPanel() {
                 <div><strong>Budget:</strong> {selected.budget}</div>
               </div>
 
-              <div className="rounded-lg bg-[#F2FBF5] border border-emerald-200 p-3.5 text-sm text-[#0B2418] leading-relaxed">
+              <div className="rounded-lg bg-[#F6FCF8] border border-emerald-200 p-3.5 text-sm text-[#143B28] leading-relaxed">
                 {selected.message}
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0B291C] mb-1">Status</label>
+                <label className="block text-xs font-semibold text-[#143B28] mb-1">Status</label>
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as Enquiry['status'])}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
                 >
                   {ENQUIRY_STATUSES.map((st) => (
                     <option key={st} value={st}>
@@ -270,13 +270,13 @@ export function EnquiriesPanel() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0B291C] mb-1">Admin Notes</label>
+                <label className="block text-xs font-semibold text-[#143B28] mb-1">Admin Notes</label>
                 <textarea
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Call summary, follow-up date, quote sent..."
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
                 />
               </div>
 
@@ -289,7 +289,7 @@ export function EnquiriesPanel() {
               </button>
             </form>
           ) : (
-            <div className="rounded-xl border border-emerald-200 bg-[#E7F6EC] p-8 text-center text-sm text-[#3E6B53]">
+            <div className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-8 text-center text-sm text-[#47765E]">
               Select an enquiry from the list to review details and update follow-up notes.
             </div>
           )}
@@ -372,15 +372,15 @@ export function ServicesPanel() {
 
   if (editing) {
     return (
-      <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#E7F6EC] p-6 space-y-4 max-w-3xl">
+      <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-4 max-w-3xl">
         <div className="flex items-center justify-between border-b border-emerald-200 pb-3">
-          <h2 className="font-display text-lg font-bold text-[#0B291C]">
+          <h2 className="font-display text-lg font-bold text-[#143B28]">
             {editing.id ? 'Edit Service' : 'Add New Service'}
           </h2>
           <button
             type="button"
             onClick={() => setEditing(null)}
-            className="text-xs font-medium text-[#3E6B53] hover:text-[#0B291C] cursor-pointer"
+            className="text-xs font-medium text-[#47765E] hover:text-[#143B28] cursor-pointer"
           >
             Cancel
           </button>
@@ -390,31 +390,31 @@ export function ServicesPanel() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Service Title *</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Service Title *</label>
             <input
               type="text"
               required
               value={editing.title || ''}
               onChange={(e) => setEditing({ ...editing, title: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">URL Slug</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">URL Slug</label>
             <input
               type="text"
               value={editing.slug || ''}
               onChange={(e) => setEditing({ ...editing, slug: e.target.value })}
               placeholder="auto-generated-from-title"
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Icon Name</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Icon Name</label>
             <select
               value={editing.icon || 'Globe'}
               onChange={(e) => setEditing({ ...editing, icon: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             >
               {['Layout', 'ShoppingBag', 'Search', 'Share2', 'Target', 'Megaphone', 'PenTool', 'Compass', 'FileText', 'ShieldCheck', 'MousePointerClick', 'Globe', 'MessageCircle', 'Smartphone', 'Bot'].map((ic) => (
                 <option key={ic} value={ic}>{ic}</option>
@@ -422,12 +422,12 @@ export function ServicesPanel() {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Status &amp; Display Order</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Status &amp; Display Order</label>
             <div className="flex gap-2">
               <select
                 value={editing.status || 'active'}
                 onChange={(e) => setEditing({ ...editing, status: e.target.value as 'active' | 'inactive' })}
-                className="flex-1 px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+                className="flex-1 px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
               >
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
@@ -436,31 +436,31 @@ export function ServicesPanel() {
                 type="number"
                 value={editing.order ?? 0}
                 onChange={(e) => setEditing({ ...editing, order: Number(e.target.value) })}
-                className="w-20 px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418] tabular-nums"
+                className="w-20 px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] tabular-nums"
               />
             </div>
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#0B291C] mb-1">Short Description *</label>
+          <label className="block text-xs font-semibold text-[#143B28] mb-1">Short Description *</label>
           <textarea
             rows={2}
             required
             value={editing.shortDescription || ''}
             onChange={(e) => setEditing({ ...editing, shortDescription: e.target.value })}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#0B291C] mb-1">Full Description *</label>
+          <label className="block text-xs font-semibold text-[#143B28] mb-1">Full Description *</label>
           <textarea
             rows={5}
             required
             value={editing.description || ''}
             onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
           />
         </div>
 
@@ -472,46 +472,46 @@ export function ServicesPanel() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Features (one per line)</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Features (one per line)</label>
             <textarea
               rows={4}
               value={featuresText}
               onChange={(e) => setFeaturesText(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Deliverables (one per line)</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Deliverables (one per line)</label>
             <textarea
               rows={4}
               value={deliverablesText}
               onChange={(e) => setDeliverablesText(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
         </div>
 
         <div className="pt-3 border-t border-emerald-200 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">SEO Meta Title</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">SEO Meta Title</label>
             <input
               type="text"
               value={editing.seo?.metaTitle || ''}
               onChange={(e) =>
                 setEditing({ ...editing, seo: { ...editing.seo, metaTitle: e.target.value } })
               }
-              className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">SEO Meta Description</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">SEO Meta Description</label>
             <input
               type="text"
               value={editing.seo?.metaDescription || ''}
               onChange={(e) =>
                 setEditing({ ...editing, seo: { ...editing.seo, metaDescription: e.target.value } })
               }
-              className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
         </div>
@@ -540,9 +540,9 @@ export function ServicesPanel() {
         </button>
       </div>
 
-      <div className="rounded-xl border border-emerald-200 bg-[#E7F6EC] overflow-hidden">
+      <div className="rounded-xl border border-emerald-200 bg-[#EBF8F0] overflow-hidden">
         <table className="w-full text-left text-sm">
-          <thead className="bg-[#DCFCE7] text-xs font-semibold text-[#0B291C] border-b border-emerald-200">
+          <thead className="bg-[#D9F3E3] text-xs font-semibold text-[#143B28] border-b border-emerald-200">
             <tr>
               <th className="px-4 py-3">Order</th>
               <th className="px-4 py-3">Service</th>
@@ -552,18 +552,18 @@ export function ServicesPanel() {
           </thead>
           <tbody className="divide-y divide-emerald-200/70">
             {services.map((srv) => (
-              <tr key={srv.id} className="hover:bg-[#DCFCE7]/60">
-                <td className="px-4 py-3 font-mono text-xs text-[#3E6B53] tabular-nums">{srv.order}</td>
+              <tr key={srv.id} className="hover:bg-[#D9F3E3]/60">
+                <td className="px-4 py-3 font-mono text-xs text-[#47765E] tabular-nums">{srv.order}</td>
                 <td className="px-4 py-3">
-                  <div className="font-semibold text-[#0B291C]">{srv.title}</div>
-                  <div className="text-xs text-[#3E6B53]">/{srv.slug}</div>
+                  <div className="font-semibold text-[#143B28]">{srv.title}</div>
+                  <div className="text-xs text-[#47765E]">/{srv.slug}</div>
                 </td>
-                <td className="px-4 py-3 text-xs font-medium capitalize text-[#28523D]">{srv.status}</td>
+                <td className="px-4 py-3 text-xs font-medium capitalize text-[#2F5E46]">{srv.status}</td>
                 <td className="px-4 py-3 text-right space-x-2">
                   <button
                     type="button"
                     onClick={() => startEdit(srv)}
-                    className="p-1.5 text-[#3E6B53] hover:text-[#16A34A] cursor-pointer"
+                    className="p-1.5 text-[#47765E] hover:text-[#16A34A] cursor-pointer"
                     title="Edit service"
                   >
                     <Pencil className="w-4 h-4" />
@@ -571,7 +571,7 @@ export function ServicesPanel() {
                   <button
                     type="button"
                     onClick={() => handleDelete(srv.id)}
-                    className="p-1.5 text-[#3E6B53] hover:text-red-600 cursor-pointer"
+                    className="p-1.5 text-[#47765E] hover:text-red-600 cursor-pointer"
                     title="Delete service"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -659,15 +659,15 @@ export function PricingPanel() {
 
   if (editing) {
     return (
-      <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#E7F6EC] p-6 space-y-4 max-w-2xl">
+      <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-4 max-w-2xl">
         <div className="flex items-center justify-between border-b border-emerald-200 pb-3">
-          <h2 className="font-display text-lg font-bold text-[#0B291C]">
+          <h2 className="font-display text-lg font-bold text-[#143B28]">
             {editing.id ? 'Edit Pricing Package' : 'Add Pricing Package'}
           </h2>
           <button
             type="button"
             onClick={() => setEditing(null)}
-            className="text-xs font-medium text-[#3E6B53] hover:text-[#0B291C] cursor-pointer"
+            className="text-xs font-medium text-[#47765E] hover:text-[#143B28] cursor-pointer"
           >
             Cancel
           </button>
@@ -675,21 +675,21 @@ export function PricingPanel() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Package Name *</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Package Name *</label>
             <input
               type="text"
               required
               value={editing.title || ''}
               onChange={(e) => setEditing({ ...editing, title: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Category *</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Category *</label>
             <select
               value={editing.category || PRICING_CATEGORIES[0]}
               onChange={(e) => setEditing({ ...editing, category: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             >
               {PRICING_CATEGORIES.map((c) => (
                 <option key={c} value={c}>{c}</option>
@@ -697,18 +697,18 @@ export function PricingPanel() {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Regular Price (INR) *</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Regular Price (INR) *</label>
             <input
               type="number"
               required
               min={0}
               value={editing.price ?? 0}
               onChange={(e) => setEditing({ ...editing, price: Number(e.target.value) })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418] tabular-nums"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] tabular-nums"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Discounted Price (Optional)</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Discounted Price (Optional)</label>
             <input
               type="number"
               min={0}
@@ -719,26 +719,26 @@ export function PricingPanel() {
                   discountedPrice: e.target.value === '' ? null : Number(e.target.value),
                 })
               }
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418] tabular-nums"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] tabular-nums"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Billing Duration *</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Billing Duration *</label>
             <input
               type="text"
               required
               value={editing.duration || ''}
               onChange={(e) => setEditing({ ...editing, duration: e.target.value })}
               placeholder="Per Month / One-Time"
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#0B291C] mb-1">Status</label>
+            <label className="block text-xs font-semibold text-[#143B28] mb-1">Status</label>
             <select
               value={editing.status || 'active'}
               onChange={(e) => setEditing({ ...editing, status: e.target.value as 'active' | 'inactive' })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             >
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
@@ -747,26 +747,26 @@ export function PricingPanel() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#0B291C] mb-1">Package Description</label>
+          <label className="block text-xs font-semibold text-[#143B28] mb-1">Package Description</label>
           <textarea
             rows={2}
             value={editing.description || ''}
             onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#0B291C] mb-1">Included Features (one per line)</label>
+          <label className="block text-xs font-semibold text-[#143B28] mb-1">Included Features (one per line)</label>
           <textarea
             rows={5}
             value={featuresText}
             onChange={(e) => setFeaturesText(e.target.value)}
-            className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F2FBF5] text-[#0B2418]"
+            className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
           />
         </div>
 
-        <label className="inline-flex items-center gap-2 text-xs font-medium text-[#0B291C]">
+        <label className="inline-flex items-center gap-2 text-xs font-medium text-[#143B28]">
           <input
             type="checkbox"
             checked={Boolean(editing.isPopular)}
@@ -801,9 +801,9 @@ export function PricingPanel() {
         </button>
       </div>
 
-      <div className="rounded-xl border border-emerald-200 bg-[#E7F6EC] overflow-hidden">
+      <div className="rounded-xl border border-emerald-200 bg-[#EBF8F0] overflow-hidden">
         <table className="w-full text-left text-sm">
-          <thead className="bg-[#DCFCE7] text-xs font-semibold text-[#0B291C] border-b border-emerald-200">
+          <thead className="bg-[#D9F3E3] text-xs font-semibold text-[#143B28] border-b border-emerald-200">
             <tr>
               <th className="px-4 py-3">Package</th>
               <th className="px-4 py-3">Category</th>
@@ -814,28 +814,28 @@ export function PricingPanel() {
           </thead>
           <tbody className="divide-y divide-emerald-200/70">
             {packages.map((pkg) => (
-              <tr key={pkg.id} className="hover:bg-[#DCFCE7]/60">
-                <td className="px-4 py-3 font-semibold text-[#0B291C]">{pkg.title}</td>
-                <td className="px-4 py-3 text-xs text-[#28523D]">{pkg.category}</td>
+              <tr key={pkg.id} className="hover:bg-[#D9F3E3]/60">
+                <td className="px-4 py-3 font-semibold text-[#143B28]">{pkg.title}</td>
+                <td className="px-4 py-3 text-xs text-[#2F5E46]">{pkg.category}</td>
                 <td className="px-4 py-3 text-xs tabular-nums">
-                  <span className="font-semibold text-[#0B291C]">
+                  <span className="font-semibold text-[#143B28]">
                     ₹{(pkg.discountedPrice ?? pkg.price).toLocaleString('en-IN')}
                   </span>{' '}
-                  <span className="text-[#3E6B53]">/ {pkg.duration}</span>
+                  <span className="text-[#47765E]">/ {pkg.duration}</span>
                 </td>
-                <td className="px-4 py-3 text-xs capitalize text-[#28523D]">{pkg.status}</td>
+                <td className="px-4 py-3 text-xs capitalize text-[#2F5E46]">{pkg.status}</td>
                 <td className="px-4 py-3 text-right space-x-2">
                   <button
                     type="button"
                     onClick={() => startEdit(pkg)}
-                    className="p-1.5 text-[#3E6B53] hover:text-[#16A34A] cursor-pointer"
+                    className="p-1.5 text-[#47765E] hover:text-[#16A34A] cursor-pointer"
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(pkg.id)}
-                    className="p-1.5 text-[#3E6B53] hover:text-red-600 cursor-pointer"
+                    className="p-1.5 text-[#47765E] hover:text-red-600 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

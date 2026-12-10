@@ -1,10 +1,13 @@
 import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { v2 as cloudinary } from 'cloudinary';
 import { env } from '../config/env.js';
 
-export const UPLOADS_DIR = path.resolve(process.cwd(), 'uploads');
+export const UPLOADS_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'webz-media-uploads')
+  : path.resolve(process.cwd(), 'uploads');
 
 const ALLOWED_MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': '.jpg',

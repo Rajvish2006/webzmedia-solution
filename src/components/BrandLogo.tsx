@@ -31,7 +31,7 @@ export function BrandLogo({ variant = 'dark' }: BrandLogoProps) {
         aria-hidden="true"
         className="shrink-0"
       >
-        <rect width="32" height="32" rx="7" fill={variant === 'light' ? '#16A34A' : '#0B291C'} />
+        <rect width="32" height="32" rx="7" fill={variant === 'light' ? '#16A34A' : '#15593D'} />
         <path
           d="M7.5 11L11.2 21.5L16 13.2L20.8 21.5L24.5 11"
           stroke="#ECFDF5"
@@ -43,7 +43,7 @@ export function BrandLogo({ variant = 'dark' }: BrandLogoProps) {
       </svg>
       <span
         className={`font-display text-lg font-bold tracking-tight whitespace-nowrap shrink-0 ${
-          variant === 'light' ? 'text-[#ECFDF5]' : 'text-[#0B291C]'
+          variant === 'light' ? 'text-[#ECFDF5]' : 'text-[#143B28]'
         }`}
       >
         {settings.companyName}
