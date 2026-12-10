@@ -43,6 +43,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+.botanical-grade {
+  background: linear-gradient(180deg, #F6FCF8 0%, #EBF8F0 55%, #E1F6EA 100%);
+}
+
+.media-grade {
+  filter: saturate(1.05) contrast(1.03) brightness(1.01);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

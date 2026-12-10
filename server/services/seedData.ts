@@ -475,6 +475,62 @@ export const initialServices: ServiceRecord[] = [
     createdAt: now,
     updatedAt: now,
   },
+  {
+    id: 'srv-16',
+    title: 'Email Marketing & Business Email Services',
+    slug: 'email-marketing-business-email-services',
+    shortDescription:
+      'Custom domain business email setup (Google Workspace/Zoho), SPF/DKIM/DMARC deliverability, and automated lifecycle email campaigns.',
+    description:
+      'Reliable email communication drives repeat purchases and keeps your brand out of spam folders. We configure custom-domain business mailboxes (Google Workspace or Zoho Mail), authenticate SPF, DKIM, and DMARC DNS records, connect transactional SMTP or Resend delivery for website enquiries, and design automated welcome and promotional newsletter flows.',
+    icon: 'Mail',
+    image: '/src/assets/images/portfolio_saas_analytics_1796722610371.jpg',
+    features: [
+      'Google Workspace & Zoho Mail custom-domain mailbox setup',
+      'Full SPF, DKIM, and DMARC inbox deliverability authentication',
+      'Automated welcome, lead-nurture, and cart-recovery drip sequences',
+      'Transactional SMTP / Resend API setup for instant enquiry alerts',
+    ],
+    deliverables: ['DNS & DMARC verification', 'SMTP / Resend setup', 'HTML email templates', 'Campaign analytics'],
+    status: 'active',
+    order: 16,
+    seo: {
+      metaTitle: 'Email Marketing & Business Email Services in Kolkata | Webz Media Solution',
+      metaDescription:
+        'Custom domain business email setup, SPF/DKIM/DMARC deliverability, transactional SMTP, and automated email marketing campaigns.',
+      keywords: 'Email Marketing Agency Kolkata, Business Email Setup, Transactional SMTP & Resend',
+    },
+    createdAt: now,
+    updatedAt: now,
+  },
+  {
+    id: 'srv-17',
+    title: 'Video Editing & Colour Grading',
+    slug: 'video-editing-colour-grading',
+    shortDescription:
+      'Cinema-grade DaVinci Resolve colour grading, custom brand LUTs, Instagram Reels/YouTube editing, and product visual colour correction.',
+    description:
+      'Consistent visual colour grading makes brand films, Reels, and paid Meta video ads look unmistakable across every screen. Using DaVinci Resolve colour pipelines, we balance skin tones, fix mixed lighting, apply custom brand LUTs, grade product photography for e-commerce consistency, and deliver crisp exports formatted for Reels, YouTube, and website hero banners.',
+    icon: 'Palette',
+    image: '/src/assets/images/blog_social_ads_1796722610061.jpg',
+    features: [
+      'DaVinci Resolve primary colour correction & cinematic look grading',
+      'Custom brand LUT creation for cohesive Reels, YouTube & ad visuals',
+      'Skin-tone protection, exposure balancing & camera log-to-Rec.709 matching',
+      'E-commerce product photo & video colour accuracy retouching',
+    ],
+    deliverables: ['4K/1080p graded masters', 'Custom brand LUT file', '9:16 Reels & 16:9 YouTube exports'],
+    status: 'active',
+    order: 17,
+    seo: {
+      metaTitle: 'Video Editing & Colour Grading Studio in Kolkata | Webz Media Solution',
+      metaDescription:
+        'Professional DaVinci Resolve colour grading, custom brand LUTs, Reels editing, and commercial video finishing for brands.',
+      keywords: 'Video Colour Grading Kolkata, DaVinci Resolve Grading, Reels Video Editing Agency',
+    },
+    createdAt: now,
+    updatedAt: now,
+  },
 ];
 
 export const initialPricing: PricingRecord[] = [
@@ -673,6 +729,52 @@ export const initialPricing: PricingRecord[] = [
     isPopular: true,
     status: 'active',
     order: 9,
+    createdAt: now,
+    updatedAt: now,
+  },
+  {
+    id: 'prc-10',
+    title: 'Business Email & Automation Suite',
+    category: 'Email Services',
+    price: 14500,
+    discountedPrice: 11500,
+    currency: 'INR',
+    duration: 'Per Month',
+    description:
+      'Complete business email setup, SPF/DKIM/DMARC authentication, transactional SMTP, and monthly newsletter campaigns.',
+    features: [
+      'Custom domain email & DNS authentication (SPF/DKIM/DMARC)',
+      'Transactional SMTP / Resend API setup for website leads',
+      '4 custom-designed HTML promotional or newsletter emails/month',
+      'Automated welcome & lead follow-up drip sequence',
+      'Open-rate, click-through & bounce health reporting',
+    ],
+    isPopular: false,
+    status: 'active',
+    order: 10,
+    createdAt: now,
+    updatedAt: now,
+  },
+  {
+    id: 'prc-11',
+    title: 'Reels & Commercial Colour Grading',
+    category: 'Video & Colour Grading',
+    price: 18000,
+    discountedPrice: 14500,
+    currency: 'INR',
+    duration: 'Per Month',
+    description:
+      'Dedicated DaVinci Resolve colour grading, custom brand LUTs, and video finishing for Meta ads, Reels, and YouTube.',
+    features: [
+      'Up to 8 edited & colour-graded Reels or short ad creatives/month',
+      'Custom brand LUT & consistent skin-tone calibration',
+      'Sound leveling, clean captions & motion titles',
+      'Product photo colour matching for storefront banners',
+      'Multi-format delivery (9:16 Reels, 1:1 Feed, 16:9 Web)',
+    ],
+    isPopular: true,
+    status: 'active',
+    order: 11,
     createdAt: now,
     updatedAt: now,
   },

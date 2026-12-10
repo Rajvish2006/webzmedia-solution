@@ -29,7 +29,7 @@ Production-ready business website, enquiry management platform, and protected ad
 
 ## Admin Dashboard Access (`/admin`)
 
-- **Single Admin Login**: Set `ADMIN_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` in `.env` (or AI Studio Secrets / Vercel Environment Variables), then sign in directly at `/admin`.
+- **MongoDB Cloud Single Admin**: Sign in directly at `/admin`. Your single administrator account is stored in MongoDB (using `bcrypt` password hashing) and managed directly from the Admin Profile and Change Password tabs—no `.env` admin credentials required. If your MongoDB database is brand new with 0 admin accounts yet, use the inline one-time MongoDB activation option inside the Sign In card (which locks permanently once saved).
 
 ## MongoDB Atlas Setup
 
@@ -59,10 +59,10 @@ This repository includes `vercel.json` and the serverless Express entry point `/
 
 ## REST API Summary
 
-- **Auth**: `GET /api/auth/status`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `GET /api/auth/me`, `PUT /api/auth/profile`, `PUT /api/auth/change-password`
+- **Auth**: `GET /api/auth/status`, `POST /api/auth/activate-cloud-admin`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `GET /api/auth/me`, `PUT /api/auth/profile`, `PUT /api/auth/change-password`
 - **Services**: `GET /api/services`, `GET /api/services/:slug`, `POST /api/services`, `PUT /api/services/:id`, `DELETE /api/services/:id`
 - **Pricing**: `GET /api/pricing`, `POST /api/pricing`, `PUT /api/pricing/:id`, `DELETE /api/pricing/:id`
-- **Enquiries**: `GET /api/enquiries/captcha`, `POST /api/enquiries`, `GET /api/enquiries`, `GET /api/enquiries/:id`, `PUT /api/enquiries/:id`, `DELETE /api/enquiries/:id`
+- **Enquiries & Email**: `GET /api/enquiries/captcha`, `POST /api/enquiries`, `GET /api/enquiries`, `GET /api/enquiries/:id`, `PUT /api/enquiries/:id`, `POST /api/enquiries/:id/reply`, `DELETE /api/enquiries/:id`, `GET /api/email/status`, `POST /api/email/test`
 - **Blogs**: `GET /api/blogs`, `GET /api/blogs/:slug`, `POST /api/blogs`, `PUT /api/blogs/:id`, `DELETE /api/blogs/:id`
 - **Portfolio**: `GET /api/portfolio`, `GET /api/portfolio/:slug`, `POST /api/portfolio`, `PUT /api/portfolio/:id`, `DELETE /api/portfolio/:id`
 - **Testimonials**: `GET /api/testimonials`, `POST /api/testimonials`, `PUT /api/testimonials/:id`, `DELETE /api/testimonials/:id`

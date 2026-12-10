@@ -33,15 +33,15 @@ export function ServicesPage() {
             Our Services
           </p>
           <h1 className="font-display text-3xl sm:text-5xl font-bold text-[#ECFDF5] tracking-tight max-w-3xl">
-            Digital, Meta &amp; WhatsApp Services Engineered for Real Business Enquiries
+            Digital, Meta, Email &amp; Creative Services Engineered for Real Growth
           </h1>
           <p className="mt-4 text-base sm:text-lg text-emerald-50/90 max-w-2xl leading-relaxed">
-            From responsive corporate websites and e-commerce stores to local SEO, Meta Click-to-WhatsApp ads, and automated WhatsApp Business API funnels.
+            From responsive corporate websites and e-commerce stores to local SEO, Meta Click-to-WhatsApp ads, email marketing automation, and DaVinci Resolve video colour grading.
           </p>
         </div>
       </section>
 
-      <section className="py-16 lg:py-20 bg-[#F6FCF8]">
+      <section className="py-16 lg:py-20 botanical-grade">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

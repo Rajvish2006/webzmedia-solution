@@ -70,7 +70,7 @@ export function PortfolioPage() {
         </div>
       </section>
 
-      <section className="py-16 lg:py-20 bg-[#F6FCF8]">
+      <section className="py-16 lg:py-20 botanical-grade">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -90,13 +90,17 @@ export function PortfolioPage() {
                 >
                   <Link
                     to={`/portfolio/${project.slug}`}
-                    className="aspect-[4/3] block overflow-hidden bg-[#D9F3E3]"
+                    className="relative aspect-[4/3] block overflow-hidden bg-[#D9F3E3]"
                   >
                     <SafeImage
                       src={project.thumbnail}
                       alt={project.title}
                       fallbackTitle={project.title}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover media-grade"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#114932]/45 via-transparent to-emerald-200/10"
                     />
                   </Link>
                   <div className="p-6 flex-1 flex flex-col justify-between">

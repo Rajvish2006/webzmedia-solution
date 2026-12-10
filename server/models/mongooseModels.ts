@@ -11,10 +11,11 @@ const seoSubSchema = new Schema(
 
 const adminSchema = new Schema(
   {
+    singletonKey: { type: String, default: 'primary-admin', unique: true },
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
     password: { type: String, required: true },
-    role: { type: String, enum: ['admin', 'super_admin'], default: 'admin' },
+    role: { type: String, enum: ['admin', 'super_admin'], default: 'super_admin' },
     resetTokenHash: { type: String, default: null },
     resetTokenExpiresAt: { type: Date, default: null },
   },

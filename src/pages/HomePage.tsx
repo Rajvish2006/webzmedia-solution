@@ -238,9 +238,9 @@ export function HomePage() {
               <div className="mt-9 pt-6 border-t border-emerald-600/50 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-emerald-100/85">
                 <span>Custom Web Architecture</span>
                 <span aria-hidden="true">·</span>
-                <span>WhatsApp Business API &amp; Bots</span>
+                <span>WhatsApp &amp; Email Automation</span>
                 <span aria-hidden="true">·</span>
-                <span>Meta Click-to-WhatsApp Funnels</span>
+                <span>Meta Funnels &amp; Colour Grading</span>
               </div>
             </motion.div>
 
@@ -258,10 +258,10 @@ export function HomePage() {
           <div className="mt-12 pt-8 border-t border-emerald-600/50 grid grid-cols-2 lg:grid-cols-4 gap-6">
             <div>
               <p className="font-display text-2xl sm:text-3xl font-bold text-[#ECFDF5] tabular-nums">
-                {services.length > 0 ? `${services.length}+` : '15+'}
+                {services.length > 0 ? `${services.length}+` : '17+'}
               </p>
               <p className="mt-1 text-sm text-emerald-100/85">
-                Web, Meta &amp; WhatsApp Growth Services
+                Web, Meta, Email &amp; Colour Grading
               </p>
             </div>
             <div>
@@ -316,12 +316,16 @@ export function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-stretch">
             <div className="lg:col-span-5 flex flex-col gap-4">
-              <div className="flex-1 rounded-2xl overflow-hidden border border-emerald-200 bg-[#EBF8F0] min-h-[300px]">
+              <div className="relative flex-1 rounded-2xl overflow-hidden border border-emerald-200 bg-[#EBF8F0] min-h-[300px]">
                 <SafeImage
                   src={hc.aboutImage}
                   alt="Webz Media Solution strategy and engineering team collaborating"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover media-grade"
                   fallbackTitle="Webz Media Solution Team"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#114932]/45 via-transparent to-emerald-200/10"
                 />
               </div>
               <div className="rounded-xl bg-[#165E40] text-[#ECFDF5] px-5 py-4 flex items-center justify-between gap-4">
@@ -472,14 +476,14 @@ export function HomePage() {
                 Our Digital Marketing &amp; Web Services
               </h2>
               <p className="mt-3 text-base text-[#2F5E46]">
-                Full-stack web engineering, search visibility, Meta advertising, and WhatsApp automation managed under one roof.
+                Full-stack web engineering, search visibility, Meta &amp; WhatsApp automation, email delivery systems, and video colour grading under one roof.
               </p>
             </div>
             <Link
               to="/services"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#143B28] hover:text-[#16A34A] transition-colors whitespace-nowrap shrink-0"
             >
-              <span>Explore All {services.length || 15} Services</span>
+              <span>Explore All {services.length || 17} Services</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -509,7 +513,11 @@ export function HomePage() {
                             src={srv.image || hc.heroImage}
                             alt={srv.title}
                             fallbackTitle={srv.title}
-                            className="w-full h-full object-cover opacity-90 group-hover:scale-[1.03] transition-transform duration-300"
+                            className="w-full h-full object-cover opacity-90 media-grade group-hover:scale-[1.03] transition-transform duration-300"
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#114932]/65 via-[#15593D]/15 to-transparent"
                           />
                           <div className="absolute top-3 left-3 w-10 h-10 rounded-xl bg-[#15593D] text-[#ECFDF5] flex items-center justify-center border border-emerald-500/60">
                             <ServiceIcon name={srv.icon} className="w-5 h-5 text-[#6EE7B7]" />
@@ -719,12 +727,16 @@ export function HomePage() {
                 key={project.id}
                 className="group rounded-2xl border border-emerald-600/45 bg-[#196345] overflow-hidden flex flex-col hover:border-emerald-400 transition-colors"
               >
-                <div className="aspect-[4/3] bg-[#0E3D2A] overflow-hidden">
+                <div className="relative aspect-[4/3] bg-[#0E3D2A] overflow-hidden">
                   <SafeImage
                     src={project.thumbnail}
                     alt={project.title}
                     fallbackTitle={project.title}
-                    className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                    className="w-full h-full object-cover media-grade group-hover:scale-[1.02] transition-transform duration-300"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#114932]/55 via-transparent to-emerald-400/10"
                   />
                 </div>
                 <div className="p-6 flex-1 flex flex-col justify-between">

@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "AdminProfile": {
+      "title": "AdminProfile",
+      "description": "Single cloud administrator profile tied to Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin"] },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "role", "createdAt", "updatedAt"]
+    },
+    "WebsiteSettings": {
+      "title": "WebsiteSettings",
+      "description": "Public agency contact details, social links, homepage copy, and SEO defaults.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "logo": { "type": "string", "maxLength": 500 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 300 },
+        "mapsUrl": { "type": "string", "maxLength": 500 },
+        "footerDescription": { "type": "string", "maxLength": 600 },
+        "socialLinks": { "type": "object" },
+        "homepageContent": { "type": "object" },
+        "seoSettings": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyName", "phone", "whatsappNumber", "email", "address", "socialLinks", "homepageContent", "seoSettings", "updatedAt"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Agency service offering including Web, SEO, Meta/WhatsApp, Colour Grading, and Email Services.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 140, "pattern": "^[a-z0-9-]+$" },
+        "shortDescription": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 6000 },
+        "icon": { "type": "string", "maxLength": 40 },
+        "image": { "type": "string", "maxLength": 500 },
+        "features": { "type": "array" },
+        "deliverables": { "type": "array" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "order": { "type": "number" },
+        "seo": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "slug", "shortDescription", "description", "icon", "features", "status", "order", "seo", "createdAt", "updatedAt"]
+    },
+    "PricingPackage": {
+      "title": "PricingPackage",
+      "description": "Service pricing plan managed by the administrator.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "price": { "type": "number" },
+        "discountedPrice": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "duration": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 500 },
+        "features": { "type": "array" },
+        "isPopular": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "price", "currency", "duration", "description", "features", "isPopular", "status", "order", "createdAt", "updatedAt"]
+    },
+    "PortfolioProject": {
+      "title": "PortfolioProject",
+      "description": "Agency case study and portfolio showcase item.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 140, "pattern": "^[a-z0-9-]+$" },
+        "category": { "type": "string", "maxLength": 80 },
+        "clientName": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "outcomeMetric": { "type": "string", "maxLength": 160 },
+        "thumbnail": { "type": "string", "maxLength": 500 },
+        "projectImages": { "type": "array" },
+        "projectUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "slug", "category", "clientName", "description", "outcomeMetric", "thumbnail", "projectImages", "projectUrl", "status", "createdAt", "updatedAt"]
+    },
+    "BlogPost": {
+      "title": "BlogPost",
+      "description": "Published or draft agency editorial blog post.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 180, "pattern": "^[a-z0-9-]+$" },
+        "excerpt": { "type": "string", "maxLength": 600 },
+        "content": { "type": "string", "maxLength": 20000 },
+        "featuredImage": { "type": "string", "maxLength": 500 },
+        "author": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 80 },
+        "tags": { "type": "array" },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "seo": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "slug", "excerpt", "content", "featuredImage", "author", "category", "tags", "status", "publishedAt", "seo", "createdAt", "updatedAt"]
+    },
+    "Testimonial": {
+      "title": "Testimonial",
+      "description": "Client testimonial and rating.",
+      "type": "object",
+      "properties": {
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "role": { "type": "string", "maxLength": 80 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "profileImage": { "type": "string", "maxLength": 500 },
+        "review": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "rating": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerName", "role", "companyName", "profileImage", "review", "rating", "status", "createdAt", "updatedAt"]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Customer consultation and quote enquiry (contains PII; readable only by single admin).",
+      "type": "object",
+      "properties": {
+        "enquiryCode": { "type": "string", "minLength": 4, "maxLength": 30 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 25 },
+        "company": { "type": "string", "maxLength": 120 },
+        "service": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "budget": { "type": "string", "maxLength": 80 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["New", "Contacted", "In Progress", "Converted", "Rejected"] },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "emailDispatched": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enquiryCode", "name", "email", "phone", "company", "service", "budget", "message", "status", "adminNotes", "emailDispatched", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminProfile" },
+      "description": "Single verified administrator profile document."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/WebsiteSettings" },
+      "description": "Website configuration singleton document (site-settings)."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/Service" },
+      "description": "Agency services catalog."
+    },
+    "/pricing/{packageId}": {
+      "schema": { "$ref": "#/entities/PricingPackage" },
+      "description": "Agency pricing packages."
+    },
+    "/portfolio/{projectId}": {
+      "schema": { "$ref": "#/entities/PortfolioProject" },
+      "description": "Agency portfolio case studies."
+    },
+    "/blogs/{blogId}": {
+      "schema": { "$ref": "#/entities/BlogPost" },
+      "description": "Agency blog posts."
+    },
+    "/testimonials/{testimonialId}": {
+      "schema": { "$ref": "#/entities/Testimonial" },
+      "description": "Verified client testimonials."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/Enquiry" },
+      "description": "Private customer enquiries (PII isolated to admin reads/updates)."
+    }
+  }
+}

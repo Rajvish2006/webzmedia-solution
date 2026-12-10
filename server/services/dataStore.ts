@@ -1,8 +1,10 @@
+import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import mongoose from 'mongoose';
+import { env } from '../config/env.js';
 import {
   AdminModel,
   BlogModel,
@@ -166,6 +168,26 @@ export async function ensureSeeded(): Promise<void> {
   }
 }
 
+async function seedOptionalEnvAdminIfEmpty(): Promise<void> {
+  if (!env.adminEmail || !env.adminBootstrapPassword) return;
+  const count = await db.countAdmins();
+  if (count > 0) return;
+  const passwordHash = await bcrypt.hash(env.adminBootstrapPassword, 12);
+  await db.createAdmin({
+    name: 'Webz Administrator',
+    email: env.adminEmail,
+    password: passwordHash,
+    role: 'super_admin',
+    resetTokenHash: null,
+    resetTokenExpiresAt: null,
+  });
+}
+
+export async function ensureCloudSeeded(): Promise<void> {
+  await ensureSeeded();
+  await seedOptionalEnvAdminIfEmpty();
+}
+
 export const db = {
   // ---------------- Admins ----------------
   async countAdmins(): Promise<number> {
@@ -201,12 +223,27 @@ export const db = {
     return readLocalStore().admins.find((a) => a.resetTokenHash === tokenHash) || null;
   },
 
+  async findPrimaryAdmin(): Promise<AdminRecord | null> {
+    if (isMongoConnected()) {
+      const doc = await AdminModel.findOne().sort({ createdAt: 1 });
+      return doc ? mapDoc<AdminRecord>(doc) : null;
+    }
+    return readLocalStore().admins[0] || null;
+  },
+
   async createAdmin(payload: Omit<AdminRecord, 'id' | 'createdAt' | 'updatedAt'>): Promise<AdminRecord> {
     if (isMongoConnected()) {
-      const doc = await AdminModel.create(payload);
+      const existingCount = await AdminModel.countDocuments();
+      if (existingCount > 0) {
+        throw new Error('Only one administrator account is permitted.');
+      }
+      const doc = await AdminModel.create({ ...payload, singletonKey: 'primary-admin' });
       return mapDoc<AdminRecord>(doc);
     }
     const store = readLocalStore();
+    if (store.admins.length > 0) {
+      throw new Error('Only one administrator account is permitted.');
+    }
     const now = new Date().toISOString();
     const record: AdminRecord = { ...payload, id: generateId('adm'), createdAt: now, updatedAt: now };
     store.admins.push(record);

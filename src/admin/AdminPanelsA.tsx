@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Mail, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { api, extractErrorMessage } from '../services/api';
 import { DashboardStats, Enquiry, PricingPackage, Service } from '../types';
 import { ImageUploadField } from './ImageUploadField';
@@ -115,6 +115,11 @@ export function EnquiriesPanel() {
   const [status, setStatus] = useState<Enquiry['status']>('New');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [replySubject, setReplySubject] = useState('');
+  const [replyMessage, setReplyMessage] = useState('');
+  const [replying, setReplying] = useState(false);
+  const [replyStatus, setReplyStatus] = useState('');
+  const [replyError, setReplyError] = useState('');
 
   const load = () => {
     setLoading(true);
@@ -132,6 +137,10 @@ export function EnquiriesPanel() {
     setSelected(enq);
     setStatus(enq.status);
     setNotes(enq.adminNotes || '');
+    setReplySubject(`Re: ${enq.service} (${enq.enquiryCode})`);
+    setReplyMessage('');
+    setReplyStatus('');
+    setReplyError('');
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -144,6 +153,32 @@ export function EnquiriesPanel() {
       setSelected(updated);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selected) return;
+    setReplying(true);
+    setReplyStatus('');
+    setReplyError('');
+    try {
+      const res = await api.replyToEnquiry(selected.id, {
+        subject: replySubject,
+        message: replyMessage,
+      });
+      setReplyStatus(res.message);
+      setReplyMessage('');
+      if (res.enquiry) {
+        setItems((prev) => prev.map((it) => (it.id === res.enquiry.id ? res.enquiry : it)));
+        setSelected(res.enquiry);
+        setStatus(res.enquiry.status);
+        setNotes(res.enquiry.adminNotes || '');
+      }
+    } catch (err) {
+      setReplyError(extractErrorMessage(err));
+    } finally {
+      setReplying(false);
     }
   };
 
@@ -231,6 +266,7 @@ export function EnquiriesPanel() {
 
         <div className="lg:col-span-5">
           {selected ? (
+            <>
             <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-4">
               <div className="flex items-center justify-between border-b border-emerald-200 pb-3">
                 <div>
@@ -288,6 +324,48 @@ export function EnquiriesPanel() {
                 {saving ? 'Saving...' : 'Update Enquiry'}
               </button>
             </form>
+
+            <form onSubmit={handleSendReply} className="mt-4 rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#143B28]">
+                <Mail className="w-4 h-4 text-[#16A34A]" />
+                <span>Send Email Reply to {selected.email}</span>
+              </div>
+              {replyStatus && (
+                <div className="rounded-lg bg-[#D9F3E3] border border-emerald-300 px-3 py-2 text-xs text-[#143B28]">
+                  {replyStatus}
+                </div>
+              )}
+              {replyError && (
+                <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-800">
+                  {replyError}
+                </div>
+              )}
+              <input
+                type="text"
+                required
+                value={replySubject}
+                onChange={(e) => setReplySubject(e.target.value)}
+                placeholder="Email Subject"
+                className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
+              />
+              <textarea
+                rows={3}
+                required
+                value={replyMessage}
+                onChange={(e) => setReplyMessage(e.target.value)}
+                placeholder="Write a direct email response or quote summary..."
+                className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
+              />
+              <button
+                type="submit"
+                disabled={replying}
+                className="inline-flex items-center justify-center gap-1.5 w-full py-2 text-xs font-semibold text-[#ECFDF5] bg-[#15593D] hover:bg-[#16A34A] rounded-lg cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{replying ? 'Sending Email...' : 'Send Reply Email'}</span>
+              </button>
+            </form>
+            </>
           ) : (
             <div className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-8 text-center text-sm text-[#47765E]">
               Select an enquiry from the list to review details and update follow-up notes.
@@ -416,7 +494,7 @@ export function ServicesPanel() {
               onChange={(e) => setEditing({ ...editing, icon: e.target.value })}
               className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
             >
-              {['Layout', 'ShoppingBag', 'Search', 'Share2', 'Target', 'Megaphone', 'PenTool', 'Compass', 'FileText', 'ShieldCheck', 'MousePointerClick', 'Globe', 'MessageCircle', 'Smartphone', 'Bot'].map((ic) => (
+              {['Layout', 'ShoppingBag', 'Search', 'Share2', 'Target', 'Megaphone', 'PenTool', 'Compass', 'FileText', 'ShieldCheck', 'MousePointerClick', 'Globe', 'MessageCircle', 'Smartphone', 'Bot', 'Mail', 'Palette', 'SlidersHorizontal'].map((ic) => (
                 <option key={ic} value={ic}>{ic}</option>
               ))}
             </select>
@@ -594,6 +672,8 @@ const PRICING_CATEGORIES = [
   'E-commerce Development',
   'Digital Marketing Packages',
   'Meta & WhatsApp Marketing',
+  'Email Services',
+  'Video & Colour Grading',
 ];
 
 export function PricingPanel() {

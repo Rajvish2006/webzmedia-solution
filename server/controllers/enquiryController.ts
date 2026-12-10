@@ -2,7 +2,12 @@ import crypto from 'crypto';
 import { Request, Response } from 'express';
 import { createCaptchaChallenge, verifyCaptchaToken } from '../services/captchaService.js';
 import { db } from '../services/dataStore.js';
-import { sendEnquiryEmails } from '../services/emailService.js';
+import {
+  getEmailProviderStatus,
+  sendEnquiryEmails,
+  sendEnquiryReplyEmail,
+  sendTestEmail,
+} from '../services/emailService.js';
 import { EnquiryStatus } from '../types.js';
 import { isValidEmail, isValidPhone, sanitizeString } from '../validators/input.js';
 
@@ -124,6 +129,81 @@ export async function updateEnquiry(req: Request, res: Response): Promise<void> 
     return;
   }
   res.json(updated);
+}
+
+export async function replyToEnquiry(req: Request, res: Response): Promise<void> {
+  const enquiry = await db.findEnquiryById(String(req.params.id));
+  if (!enquiry) {
+    res.status(404).json({ message: 'Enquiry not found.' });
+    return;
+  }
+
+  const subject =
+    sanitizeString(req.body.subject, 160) || `Re: ${enquiry.service} (${enquiry.enquiryCode})`;
+  const message = sanitizeString(req.body.message, 4000);
+
+  if (message.length < 5) {
+    res.status(400).json({ message: 'Please write a reply message before sending.' });
+    return;
+  }
+
+  const settings = await db.getSettings();
+  const result = await sendEnquiryReplyEmail({
+    to: enquiry.email,
+    customerName: enquiry.name,
+    enquiryCode: enquiry.enquiryCode,
+    subject,
+    message,
+    companyName: settings.companyName,
+    agencyEmail: settings.email,
+  });
+
+  if (!result.sent) {
+    res.status(400).json({
+      message:
+        'Email provider is not configured yet. Set RESEND_API_KEY or EMAIL_HOST/EMAIL_USER/EMAIL_PASSWORD in your environment variables.',
+    });
+    return;
+  }
+
+  const stamp = new Date().toLocaleDateString('en-IN');
+  const noteAddition = `[Email Sent ${stamp}] ${subject}: ${message}`;
+  const updatedNotes = enquiry.adminNotes ? `${enquiry.adminNotes}\n\n${noteAddition}` : noteAddition;
+  const updated = await db.updateEnquiry(enquiry.id, {
+    status: enquiry.status === 'New' ? 'Contacted' : enquiry.status,
+    adminNotes: updatedNotes.slice(0, 3000),
+    emailDispatched: true,
+  });
+
+  res.json({
+    sent: true,
+    message: `Reply sent to ${enquiry.email}.`,
+    enquiry: updated,
+  });
+}
+
+export async function getEmailStatus(_req: Request, res: Response): Promise<void> {
+  res.json(getEmailProviderStatus());
+}
+
+export async function dispatchTestEmail(req: Request, res: Response): Promise<void> {
+  const to = sanitizeString(req.body.to, 140).toLowerCase();
+  if (!isValidEmail(to)) {
+    res.status(400).json({ message: 'Please enter a valid recipient email address.' });
+    return;
+  }
+
+  const settings = await db.getSettings();
+  const result = await sendTestEmail(to, settings.companyName);
+  if (!result.sent) {
+    res.status(400).json({
+      message:
+        'Email delivery is not configured yet. Add RESEND_API_KEY or SMTP settings in your environment variables.',
+    });
+    return;
+  }
+
+  res.json({ sent: true, message: `Verification email dispatched to ${to}.` });
 }
 
 export async function deleteEnquiry(req: Request, res: Response): Promise<void> {

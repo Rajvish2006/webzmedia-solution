@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import {
+  activateCloudAdmin,
   changeAdminPassword,
   forgotPassword,
   getAuthStatus,
@@ -41,9 +42,12 @@ import {
 } from '../controllers/cmsController.js';
 import {
   deleteEnquiry,
+  dispatchTestEmail,
   getCaptcha,
+  getEmailStatus,
   getEnquiryById,
   listEnquiries,
+  replyToEnquiry,
   submitEnquiry,
   updateEnquiry,
 } from '../controllers/enquiryController.js';
@@ -66,8 +70,9 @@ export function createApiRouter(dbMode: 'mongodb' | 'local-store'): Router {
     });
   });
 
-  // Authentication
+  // Single Cloud Admin Authentication
   router.get('/auth/status', getAuthStatus);
+  router.post('/auth/activate-cloud-admin', authLimiter, activateCloudAdmin);
   router.post('/auth/login', authLimiter, loginAdmin);
   router.post('/auth/logout', logoutAdmin);
   router.post('/auth/forgot-password', authLimiter, forgotPassword);
@@ -92,13 +97,16 @@ export function createApiRouter(dbMode: 'mongodb' | 'local-store'): Router {
   router.put('/pricing/:id', requireAdminAuth, updatePricing);
   router.delete('/pricing/:id', requireAdminAuth, deletePricing);
 
-  // Enquiries
+  // Enquiries & Outbound Email Services
   router.get('/enquiries/captcha', getCaptcha);
   router.post('/enquiries', enquiryLimiter, submitEnquiry);
   router.get('/enquiries', requireAdminAuth, listEnquiries);
   router.get('/enquiries/:id', requireAdminAuth, getEnquiryById);
   router.put('/enquiries/:id', requireAdminAuth, updateEnquiry);
+  router.post('/enquiries/:id/reply', requireAdminAuth, replyToEnquiry);
   router.delete('/enquiries/:id', requireAdminAuth, deleteEnquiry);
+  router.get('/email/status', requireAdminAuth, getEmailStatus);
+  router.post('/email/test', requireAdminAuth, dispatchTestEmail);
 
   // Blogs
   router.get('/blogs', listBlogs);

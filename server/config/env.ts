@@ -25,6 +25,7 @@ export const env = {
   adminBootstrapPassword:
     process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim() || process.env.ADMIN_PASSWORD?.trim() || '',
   email: {
+    resendApiKey: process.env.RESEND_API_KEY?.trim() || '',
     host: process.env.EMAIL_HOST?.trim() || '',
     port: Number(process.env.EMAIL_PORT) || 587,
     user: process.env.EMAIL_USER?.trim() || '',

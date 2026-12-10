@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { AuthenticatedRequest } from '../middleware/auth.js';
 import { db } from '../services/dataStore.js';
@@ -31,8 +32,56 @@ export async function getAuthStatus(_req: Request, res: Response): Promise<void>
   const adminCount = await db.countAdmins();
   const hasEnvAdmin = Boolean(env.adminEmail && env.adminBootstrapPassword);
   res.json({
-    adminConfigured: hasEnvAdmin || adminCount > 0,
+    adminConfigured: adminCount > 0 || hasEnvAdmin,
+    cloudAdminExists: adminCount > 0,
+    databaseMode: mongoose.connection.readyState === 1 ? 'mongodb' : 'local-store',
   });
+}
+
+export async function activateCloudAdmin(req: Request, res: Response): Promise<void> {
+  const adminCount = await db.countAdmins();
+  if (adminCount > 0) {
+    res.status(403).json({ message: 'Single cloud admin is already registered. Please sign in.' });
+    return;
+  }
+
+  const name = sanitizeString(req.body.name, 80) || 'Webz Administrator';
+  const email = sanitizeString(req.body.email, 120).toLowerCase();
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+
+  if (!isValidEmail(email)) {
+    res.status(400).json({ message: 'Please enter a valid admin email address.' });
+    return;
+  }
+  if (password.length < 8) {
+    res.status(400).json({ message: 'Password must be at least 8 characters long.' });
+    return;
+  }
+
+  try {
+    const passwordHash = await bcrypt.hash(password, 12);
+    const created = await db.createAdmin({
+      name,
+      email,
+      password: passwordHash,
+      role: 'super_admin',
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
+    });
+
+    const token = issueToken(created);
+    res.status(201).json({
+      token,
+      admin: {
+        id: created.id,
+        name: created.name,
+        email: created.email,
+        role: created.role,
+      },
+    });
+  } catch (err) {
+    res.status(403).json({ message: (err as Error).message || 'Single admin is already active.' });
+  }
 }
 
 export async function loginAdmin(req: Request, res: Response): Promise<void> {
@@ -44,93 +93,65 @@ export async function loginAdmin(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const hasEnvAdmin = Boolean(env.adminEmail && env.adminBootstrapPassword);
-
-  if (hasEnvAdmin) {
-    if (email !== env.adminEmail) {
+  // Primary path: authenticate against the single cloud admin stored in MongoDB / store
+  const primaryAdmin = await db.findPrimaryAdmin();
+  if (primaryAdmin) {
+    if (primaryAdmin.email.toLowerCase() !== email) {
       res.status(401).json({ message: 'Invalid email or password.' });
       return;
     }
 
-    let admin = await db.findAdminByEmail(email);
-    const matchesEnvPassword = timingSafeEquals(password, env.adminBootstrapPassword);
-    const matchesStoredPassword = admin ? await bcrypt.compare(password, admin.password) : false;
-
-    if (!matchesEnvPassword && !matchesStoredPassword) {
+    const isMatch = await bcrypt.compare(password, primaryAdmin.password);
+    if (!isMatch) {
       res.status(401).json({ message: 'Invalid email or password.' });
       return;
     }
 
-    if (!admin) {
-      const existingCount = await db.countAdmins();
-      if (existingCount === 0) {
-        const passwordHash = await bcrypt.hash(env.adminBootstrapPassword, 12);
-        admin = await db.createAdmin({
-          name: 'Webz Administrator',
-          email,
-          password: passwordHash,
-          role: 'super_admin',
-          resetTokenHash: null,
-          resetTokenExpiresAt: null,
-        });
-      } else {
-        admin = {
-          id: 'env-bootstrap-admin',
-          name: 'Webz Administrator',
-          email,
-          password: '',
-          role: 'super_admin',
-          resetTokenHash: null,
-          resetTokenExpiresAt: null,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-      }
-    }
-
-    const token = issueToken(admin);
+    const token = issueToken(primaryAdmin);
     res.json({
       token,
       admin: {
-        id: admin.id,
-        name: admin.name,
-        email: admin.email,
-        role: admin.role,
+        id: primaryAdmin.id,
+        name: primaryAdmin.name,
+        email: primaryAdmin.email,
+        role: primaryAdmin.role,
       },
     });
     return;
   }
 
-  const adminCount = await db.countAdmins();
-  if (adminCount === 0) {
-    res.status(503).json({
-      message:
-        'Single admin credentials are not configured. Set ADMIN_EMAIL and ADMIN_BOOTSTRAP_PASSWORD in your environment variables.',
+  // Fallback path if database has 0 admins yet and optional env credentials exist
+  if (env.adminEmail && env.adminBootstrapPassword) {
+    if (email !== env.adminEmail || !timingSafeEquals(password, env.adminBootstrapPassword)) {
+      res.status(401).json({ message: 'Invalid email or password.' });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    const created = await db.createAdmin({
+      name: 'Webz Administrator',
+      email,
+      password: passwordHash,
+      role: 'super_admin',
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
+    });
+
+    const token = issueToken(created);
+    res.json({
+      token,
+      admin: {
+        id: created.id,
+        name: created.name,
+        email: created.email,
+        role: created.role,
+      },
     });
     return;
   }
 
-  const admin = await db.findAdminByEmail(email);
-  if (!admin) {
-    res.status(401).json({ message: 'Invalid email or password.' });
-    return;
-  }
-
-  const isMatch = await bcrypt.compare(password, admin.password);
-  if (!isMatch) {
-    res.status(401).json({ message: 'Invalid email or password.' });
-    return;
-  }
-
-  const token = issueToken(admin);
-  res.json({
-    token,
-    admin: {
-      id: admin.id,
-      name: admin.name,
-      email: admin.email,
-      role: admin.role,
-    },
+  res.status(404).json({
+    message: 'No cloud admin account exists yet. Activate your single MongoDB admin below.',
   });
 }
 
@@ -157,18 +178,6 @@ export async function updateAdminProfile(req: AuthenticatedRequest, res: Respons
 
   if (!name || !isValidEmail(email)) {
     res.status(400).json({ message: 'Valid name and email are required.' });
-    return;
-  }
-
-  if (req.admin.id === 'env-bootstrap-admin') {
-    res.json({
-      admin: {
-        id: req.admin.id,
-        name,
-        email: req.admin.email,
-        role: req.admin.role,
-      },
-    });
     return;
   }
 
@@ -216,7 +225,7 @@ export async function changeAdminPassword(req: AuthenticatedRequest, res: Respon
 
   const newHash = await bcrypt.hash(newPassword, 12);
   await db.updateAdmin(admin.id, { password: newHash });
-  res.json({ message: 'Password updated successfully.' });
+  res.json({ message: 'Password updated in MongoDB successfully.' });
 }
 
 export async function forgotPassword(req: Request, res: Response): Promise<void> {
@@ -245,7 +254,7 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
 
   res.json({
     message:
-      'If an account matches that email, a password reset link has been sent. Ensure SMTP settings are configured in your environment.',
+      'If an account matches that email, a password reset link has been sent. Ensure email settings (Resend or SMTP) are configured.',
   });
 }
 
@@ -273,5 +282,5 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
     resetTokenExpiresAt: null,
   });
 
-  res.json({ message: 'Your password has been reset. You can now sign in.' });
+  res.json({ message: 'Your cloud admin password has been reset. You can now sign in.' });
 }

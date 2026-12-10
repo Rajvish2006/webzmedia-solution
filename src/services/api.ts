@@ -119,7 +119,15 @@ export const api = {
   getEnquiries: () => apiClient.get<Enquiry[]>('/enquiries').then((r) => r.data),
   updateEnquiry: (id: string, payload: { status?: Enquiry['status']; adminNotes?: string }) =>
     apiClient.put<Enquiry>(`/enquiries/${id}`, payload).then((r) => r.data),
+  replyToEnquiry: (id: string, payload: { subject: string; message: string }) =>
+    apiClient
+      .post<{ sent: boolean; message: string; enquiry: Enquiry }>(`/enquiries/${id}/reply`, payload)
+      .then((r) => r.data),
   deleteEnquiry: (id: string) => apiClient.delete(`/enquiries/${id}`).then((r) => r.data),
+  getEmailStatus: () =>
+    apiClient.get<{ configured: boolean; provider: 'resend' | 'smtp' | 'none'; fromEmail: string }>('/email/status').then((r) => r.data),
+  sendTestEmail: (to: string) =>
+    apiClient.post<{ sent: boolean; message: string }>('/email/test', { to }).then((r) => r.data),
 
   // Dashboard
   getDashboardStats: () => apiClient.get<DashboardStats>('/dashboard/stats').then((r) => r.data),
@@ -137,7 +145,13 @@ export const api = {
 
   // Auth
   getAuthStatus: () =>
-    apiClient.get<{ adminConfigured: boolean }>('/auth/status').then((r) => r.data),
+    apiClient
+      .get<{ adminConfigured: boolean; cloudAdminExists: boolean; databaseMode: 'mongodb' | 'local-store' }>(
+        '/auth/status'
+      )
+      .then((r) => r.data),
+  activateCloudAdmin: (payload: { name: string; email: string; password: string }) =>
+    apiClient.post<{ token: string; admin: AdminUser }>('/auth/activate-cloud-admin', payload).then((r) => r.data),
   loginAdmin: (payload: { email: string; password: string }) =>
     apiClient.post<{ token: string; admin: AdminUser }>('/auth/login', payload).then((r) => r.data),
   logoutAdmin: () => apiClient.post('/auth/logout').then((r) => r.data),
