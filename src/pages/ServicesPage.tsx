@@ -36,7 +36,7 @@ export function ServicesPage() {
             Digital, Meta, Email &amp; Creative Services Engineered for Real Growth
           </h1>
           <p className="mt-4 text-base sm:text-lg text-emerald-50/90 max-w-2xl leading-relaxed">
-            From responsive corporate websites and e-commerce stores to local SEO, Meta Click-to-WhatsApp ads, email marketing automation, and DaVinci Resolve video colour grading.
+            From responsive corporate websites and e-commerce stores to local SEO, Meta Click-to-WhatsApp ads, email marketing automation, and creative brand design.
           </p>
         </div>
       </section>

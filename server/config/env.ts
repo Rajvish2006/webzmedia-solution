@@ -24,6 +24,7 @@ export const env = {
   adminEmail: process.env.ADMIN_EMAIL?.trim().toLowerCase() || '',
   adminBootstrapPassword:
     process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim() || process.env.ADMIN_PASSWORD?.trim() || '',
+  googleSiteVerification: process.env.GOOGLE_SITE_VERIFICATION?.trim() || '',
   email: {
     resendApiKey: process.env.RESEND_API_KEY?.trim() || '',
     host: process.env.EMAIL_HOST?.trim() || '',

@@ -2,17 +2,22 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "{dist/index.html,api/_index.html}"
+    }
+  },
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "/api"
-    },
-    {
       "source": "/robots.txt",
-      "destination": "/api"
+      "destination": "/api/robots.txt"
     },
     {
       "source": "/sitemap.xml",
+      "destination": "/api/sitemap.xml"
+    },
+    {
+      "source": "/api/(.*)",
       "destination": "/api"
     },
     {
@@ -20,8 +25,8 @@
       "destination": "/api"
     },
     {
-      "source": "/((?!api/|assets/|src/assets/|uploads/|robots\\.txt|sitemap\\.xml).*)",
-      "destination": "/index.html"
+      "source": "/((?!api/|assets/|src/assets/|uploads/|favicon\\.svg|robots\\.txt|sitemap\\.xml).*)",
+      "destination": "/api/ssr?__path=/$1"
     }
   ]
 }

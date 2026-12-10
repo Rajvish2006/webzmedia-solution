@@ -673,7 +673,6 @@ const PRICING_CATEGORIES = [
   'Digital Marketing Packages',
   'Meta & WhatsApp Marketing',
   'Email Services',
-  'Video & Colour Grading',
 ];
 
 export function PricingPanel() {

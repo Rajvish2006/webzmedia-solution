@@ -98,6 +98,9 @@ export function SEOHead({
         : [localBusinessSchema, structuredData]
       : [localBusinessSchema];
 
+    const ssrLd = document.getElementById('webz-jsonld-ssr');
+    if (ssrLd) ssrLd.remove();
+
     let ldScript = document.getElementById('webz-jsonld') as HTMLScriptElement | null;
     if (!ldScript) {
       ldScript = document.createElement('script');

@@ -6,8 +6,8 @@ import { connectDatabase } from './config/db.js';
 import { env } from './config/env.js';
 import { sanitizeBodyMiddleware } from './middleware/auth.js';
 import { createApiRouter } from './routes/apiRoutes.js';
-import { db } from './services/dataStore.js';
 import { UPLOADS_DIR } from './services/mediaService.js';
+import { renderRobotsTxt, renderSeoHtml, renderSitemapXml } from './services/seoRenderer.js';
 
 export async function createApp(): Promise<{ app: Express; dbMode: 'mongodb' | 'local-store' }> {
   const { mode: dbMode } = await connectDatabase();
@@ -60,67 +60,34 @@ export async function createApp(): Promise<{ app: Express; dbMode: 'mongodb' | '
   }
   app.use('/uploads', express.static(UPLOADS_DIR));
 
-  // REST API
-  app.use('/api', createApiRouter(dbMode));
-
-  // Dynamic robots.txt
-  app.get('/robots.txt', (req, res) => {
-    const baseUrl = `${req.protocol}://${req.get('host')}`;
-    res.type('text/plain').send(
-      [
-        'User-agent: *',
-        'Allow: /',
-        'Disallow: /admin',
-        'Disallow: /api/',
-        `Sitemap: ${baseUrl}/sitemap.xml`,
-      ].join('\n')
-    );
+  // Dynamic robots.txt (available directly and via Vercel /api/robots.txt rewrite)
+  app.get(['/robots.txt', '/api/robots.txt'], async (req, res) => {
+    const content = await renderRobotsTxt(req);
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    res.type('text/plain').send(content);
   });
 
-  // Dynamic XML Sitemap
-  app.get('/sitemap.xml', async (req, res) => {
-    const baseUrl = `${req.protocol}://${req.get('host')}`;
-    const [services, blogs, portfolio] = await Promise.all([
-      db.listServices(false),
-      db.listBlogs(false),
-      db.listPortfolio(false),
-    ]);
-
-    const staticPaths = [
-      '/',
-      '/about',
-      '/services',
-      '/pricing',
-      '/portfolio',
-      '/blog',
-      '/contact',
-      '/enquiry',
-      '/privacy-policy',
-      '/terms-and-conditions',
-      '/refund-policy',
-    ];
-
-    const urls = [
-      ...staticPaths.map((p) => ({ loc: `${baseUrl}${p}`, lastmod: new Date().toISOString() })),
-      ...services.map((s) => ({ loc: `${baseUrl}/services/${s.slug}`, lastmod: s.updatedAt })),
-      ...blogs.map((b) => ({ loc: `${baseUrl}/blog/${b.slug}`, lastmod: b.updatedAt })),
-      ...portfolio.map((p) => ({ loc: `${baseUrl}/portfolio/${p.slug}`, lastmod: p.updatedAt })),
-    ];
-
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls
-  .map(
-    (u) => `  <url>
-    <loc>${u.loc}</loc>
-    <lastmod>${new Date(u.lastmod).toISOString().split('T')[0]}</lastmod>
-  </url>`
-  )
-  .join('\n')}
-</urlset>`;
-
+  // Dynamic XML Sitemap (available directly and via Vercel /api/sitemap.xml rewrite)
+  app.get(['/sitemap.xml', '/api/sitemap.xml'], async (req, res) => {
+    const xml = await renderSitemapXml(req);
+    res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');
     res.type('application/xml').send(xml);
   });
+
+  // Vercel SSR crawler-ready HTML route
+  app.get('/api/ssr', async (req, res) => {
+    const { statusCode, html, isNoIndex } = await renderSeoHtml(req);
+    if (isNoIndex) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    } else {
+      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    }
+    res.status(statusCode).type('text/html').send(html);
+  });
+
+  // REST API
+  app.use('/api', createApiRouter(dbMode));
 
   return { app, dbMode };
 }

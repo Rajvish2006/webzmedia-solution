@@ -240,7 +240,7 @@ export function HomePage() {
                 <span aria-hidden="true">·</span>
                 <span>WhatsApp &amp; Email Automation</span>
                 <span aria-hidden="true">·</span>
-                <span>Meta Funnels &amp; Colour Grading</span>
+                <span>Meta Funnels &amp; Brand Design</span>
               </div>
             </motion.div>
 
@@ -258,10 +258,10 @@ export function HomePage() {
           <div className="mt-12 pt-8 border-t border-emerald-600/50 grid grid-cols-2 lg:grid-cols-4 gap-6">
             <div>
               <p className="font-display text-2xl sm:text-3xl font-bold text-[#ECFDF5] tabular-nums">
-                {services.length > 0 ? `${services.length}+` : '17+'}
+                {services.length > 0 ? `${services.length}+` : '16+'}
               </p>
               <p className="mt-1 text-sm text-emerald-100/85">
-                Web, Meta, Email &amp; Colour Grading
+                Web, Meta, WhatsApp &amp; Email Services
               </p>
             </div>
             <div>
@@ -476,14 +476,14 @@ export function HomePage() {
                 Our Digital Marketing &amp; Web Services
               </h2>
               <p className="mt-3 text-base text-[#2F5E46]">
-                Full-stack web engineering, search visibility, Meta &amp; WhatsApp automation, email delivery systems, and video colour grading under one roof.
+                Full-stack web engineering, search visibility, Meta &amp; WhatsApp automation, email delivery systems, and brand design under one roof.
               </p>
             </div>
             <Link
               to="/services"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#143B28] hover:text-[#16A34A] transition-colors whitespace-nowrap shrink-0"
             >
-              <span>Explore All {services.length || 17} Services</span>
+              <span>Explore All {services.length || 16} Services</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>

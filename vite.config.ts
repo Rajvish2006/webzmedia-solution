@@ -25,6 +25,11 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          const builtHtml = path.join(distDir, 'index.html');
+          const apiShellHtml = path.resolve(__dirname, 'api', '_index.html');
+          if (fs.existsSync(builtHtml)) {
+            fs.copyFileSync(builtHtml, apiShellHtml);
+          }
         },
       },
     ],

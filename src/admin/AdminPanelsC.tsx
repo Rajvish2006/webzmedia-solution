@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Mail, Send } from 'lucide-react';
+import { ExternalLink, Globe, Mail, Send } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { api, extractErrorMessage } from '../services/api';
@@ -409,6 +409,7 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
       </button>
     </form>
     {section === 'contact' && <EmailDeliveryCard defaultEmail={form.email} />}
+    {section === 'seo' && <GoogleIndexingGuideCard hasVerification={Boolean(form.seoSettings.googleSearchConsoleTag)} />}
     </div>
   );
 }
@@ -488,6 +489,62 @@ function EmailDeliveryCard({ defaultEmail }: { defaultEmail: string }) {
           <span>{sending ? 'Sending...' : 'Send Test Email'}</span>
         </button>
       </form>
+    </div>
+  );
+}
+
+function GoogleIndexingGuideCard({ hasVerification }: { hasVerification: boolean }) {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  return (
+    <div className="mt-6 rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-4 max-w-3xl">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Globe className="w-4 h-4 text-[#16A34A]" />
+          <h3 className="font-display text-base font-bold text-[#143B28]">
+            Google Search Indexing &amp; Vercel Checklist
+          </h3>
+        </div>
+        <span className="text-xs font-semibold text-[#15803D]">
+          {hasVerification ? 'Verification Tag Active in SSR HTML' : 'Add Search Console Token Above'}
+        </span>
+      </div>
+
+      <p className="text-xs text-[#2F5E46] leading-relaxed">
+        Every public route now serves crawler-ready HTML, canonical tags, and Schema.org JSON-LD directly from the server. To appear on Google Search after deploying to Vercel:
+      </p>
+
+      <ol className="list-decimal list-inside space-y-1.5 text-xs text-[#143B28]">
+        <li>
+          Open Google Search Console and add your live Vercel or custom domain URL as a <strong>URL prefix</strong> property.
+        </li>
+        <li>
+          Choose <strong>HTML tag</strong> verification, copy only the <code className="font-mono">content=&quot;...&quot;</code> token, paste it into <strong>Search Console Verification Token</strong> above, and save.
+        </li>
+        <li>
+          Click <strong>Verify</strong> in Search Console, then submit <code className="font-mono">sitemap.xml</code> and click <strong>Request Indexing</strong> for your homepage.
+        </li>
+      </ol>
+
+      <div className="flex flex-wrap gap-3 pt-1">
+        <a
+          href="/sitemap.xml"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] hover:border-[#16A34A]"
+        >
+          <span>Inspect {origin ? `${origin}/sitemap.xml` : '/sitemap.xml'}</span>
+          <ExternalLink className="w-3.5 h-3.5" />
+        </a>
+        <a
+          href="/robots.txt"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] hover:border-[#16A34A]"
+        >
+          <span>Inspect /robots.txt</span>
+          <ExternalLink className="w-3.5 h-3.5" />
+        </a>
+      </div>
     </div>
   );
 }

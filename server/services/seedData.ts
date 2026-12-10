@@ -503,34 +503,6 @@ export const initialServices: ServiceRecord[] = [
     createdAt: now,
     updatedAt: now,
   },
-  {
-    id: 'srv-17',
-    title: 'Video Editing & Colour Grading',
-    slug: 'video-editing-colour-grading',
-    shortDescription:
-      'Cinema-grade DaVinci Resolve colour grading, custom brand LUTs, Instagram Reels/YouTube editing, and product visual colour correction.',
-    description:
-      'Consistent visual colour grading makes brand films, Reels, and paid Meta video ads look unmistakable across every screen. Using DaVinci Resolve colour pipelines, we balance skin tones, fix mixed lighting, apply custom brand LUTs, grade product photography for e-commerce consistency, and deliver crisp exports formatted for Reels, YouTube, and website hero banners.',
-    icon: 'Palette',
-    image: '/src/assets/images/blog_social_ads_1796722610061.jpg',
-    features: [
-      'DaVinci Resolve primary colour correction & cinematic look grading',
-      'Custom brand LUT creation for cohesive Reels, YouTube & ad visuals',
-      'Skin-tone protection, exposure balancing & camera log-to-Rec.709 matching',
-      'E-commerce product photo & video colour accuracy retouching',
-    ],
-    deliverables: ['4K/1080p graded masters', 'Custom brand LUT file', '9:16 Reels & 16:9 YouTube exports'],
-    status: 'active',
-    order: 17,
-    seo: {
-      metaTitle: 'Video Editing & Colour Grading Studio in Kolkata | Webz Media Solution',
-      metaDescription:
-        'Professional DaVinci Resolve colour grading, custom brand LUTs, Reels editing, and commercial video finishing for brands.',
-      keywords: 'Video Colour Grading Kolkata, DaVinci Resolve Grading, Reels Video Editing Agency',
-    },
-    createdAt: now,
-    updatedAt: now,
-  },
 ];
 
 export const initialPricing: PricingRecord[] = [
@@ -752,29 +724,6 @@ export const initialPricing: PricingRecord[] = [
     isPopular: false,
     status: 'active',
     order: 10,
-    createdAt: now,
-    updatedAt: now,
-  },
-  {
-    id: 'prc-11',
-    title: 'Reels & Commercial Colour Grading',
-    category: 'Video & Colour Grading',
-    price: 18000,
-    discountedPrice: 14500,
-    currency: 'INR',
-    duration: 'Per Month',
-    description:
-      'Dedicated DaVinci Resolve colour grading, custom brand LUTs, and video finishing for Meta ads, Reels, and YouTube.',
-    features: [
-      'Up to 8 edited & colour-graded Reels or short ad creatives/month',
-      'Custom brand LUT & consistent skin-tone calibration',
-      'Sound leveling, clean captions & motion titles',
-      'Product photo colour matching for storefront banners',
-      'Multi-format delivery (9:16 Reels, 1:1 Feed, 16:9 Web)',
-    ],
-    isPopular: true,
-    status: 'active',
-    order: 11,
     createdAt: now,
     updatedAt: now,
   },

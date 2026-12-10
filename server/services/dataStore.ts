@@ -108,6 +108,9 @@ export async function ensureSeeded(): Promise<void> {
       await WebsiteSettingsModel.create(settingsPayload);
     }
 
+    await ServiceModel.deleteMany({ slug: 'video-editing-colour-grading' });
+    await PricingModel.deleteMany({ category: 'Video & Colour Grading' });
+
     const existingServices = await ServiceModel.find({}, { slug: 1 }).lean();
     const existingSlugs = new Set(existingServices.map((s) => String((s as { slug?: string }).slug || '').toLowerCase()));
     const missingServices = initialServices.filter((s) => !existingSlugs.has(s.slug.toLowerCase()));
@@ -149,6 +152,16 @@ export async function ensureSeeded(): Promise<void> {
 
   const store = readLocalStore();
   let changed = false;
+  const filteredServices = store.services.filter((s) => s.slug !== 'video-editing-colour-grading');
+  if (filteredServices.length !== store.services.length) {
+    store.services = filteredServices;
+    changed = true;
+  }
+  const filteredPricing = store.pricing.filter((p) => p.category !== 'Video & Colour Grading');
+  if (filteredPricing.length !== store.pricing.length) {
+    store.pricing = filteredPricing;
+    changed = true;
+  }
   const localSlugs = new Set(store.services.map((s) => s.slug.toLowerCase()));
   for (const srv of initialServices) {
     if (!localSlugs.has(srv.slug.toLowerCase())) {
