@@ -29,8 +29,7 @@ Production-ready business website, enquiry management platform, and protected ad
 
 ## Admin Dashboard Access (`/admin`)
 
-- **With Environment Credentials**: Set `ADMIN_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` in `.env` (or Secrets).
-- **Interactive First-Run Claim**: If `ADMIN_BOOTSTRAP_PASSWORD` is left blank and no admin exists in the database yet, visiting `/admin` presents a one-time setup form to create the primary administrator account (which locks automatically afterward).
+- **Single Admin Login**: Set `ADMIN_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` in `.env` (or AI Studio Secrets / Vercel Environment Variables), then sign in directly at `/admin`.
 
 ## MongoDB Atlas Setup
 
@@ -60,7 +59,7 @@ This repository includes `vercel.json` and the serverless Express entry point `/
 
 ## REST API Summary
 
-- **Auth**: `GET /api/auth/status`, `POST /api/auth/setup`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `GET /api/auth/me`, `PUT /api/auth/profile`, `PUT /api/auth/change-password`
+- **Auth**: `GET /api/auth/status`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `GET /api/auth/me`, `PUT /api/auth/profile`, `PUT /api/auth/change-password`
 - **Services**: `GET /api/services`, `GET /api/services/:slug`, `POST /api/services`, `PUT /api/services/:id`, `DELETE /api/services/:id`
 - **Pricing**: `GET /api/pricing`, `POST /api/pricing`, `PUT /api/pricing/:id`, `DELETE /api/pricing/:id`
 - **Enquiries**: `GET /api/enquiries/captcha`, `POST /api/enquiries`, `GET /api/enquiries`, `GET /api/enquiries/:id`, `PUT /api/enquiries/:id`, `DELETE /api/enquiries/:id`

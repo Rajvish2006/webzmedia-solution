@@ -8,7 +8,6 @@ import {
   loginAdmin,
   logoutAdmin,
   resetPassword,
-  setupInitialAdmin,
   updateAdminProfile,
 } from '../controllers/authController.js';
 import {
@@ -69,7 +68,6 @@ export function createApiRouter(dbMode: 'mongodb' | 'local-store'): Router {
 
   // Authentication
   router.get('/auth/status', getAuthStatus);
-  router.post('/auth/setup', authLimiter, setupInitialAdmin);
   router.post('/auth/login', authLimiter, loginAdmin);
   router.post('/auth/logout', logoutAdmin);
   router.post('/auth/forgot-password', authLimiter, forgotPassword);

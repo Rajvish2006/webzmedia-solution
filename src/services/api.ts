@@ -137,9 +137,7 @@ export const api = {
 
   // Auth
   getAuthStatus: () =>
-    apiClient.get<{ needsSetup: boolean; bootstrapConfigured: boolean }>('/auth/status').then((r) => r.data),
-  setupAdmin: (payload: { name: string; email: string; password: string }) =>
-    apiClient.post<{ token: string; admin: AdminUser }>('/auth/setup', payload).then((r) => r.data),
+    apiClient.get<{ adminConfigured: boolean }>('/auth/status').then((r) => r.data),
   loginAdmin: (payload: { email: string; password: string }) =>
     apiClient.post<{ token: string; admin: AdminUser }>('/auth/login', payload).then((r) => r.data),
   logoutAdmin: () => apiClient.post('/auth/logout').then((r) => r.data),

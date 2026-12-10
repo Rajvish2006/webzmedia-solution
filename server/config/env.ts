@@ -22,7 +22,8 @@ export const env = {
   jwtRefreshSecret: process.env.JWT_REFRESH_SECRET?.trim() || ephemeralRefreshSecret,
   captchaSecret: process.env.JWT_SECRET?.trim() || ephemeralCaptchaSecret,
   adminEmail: process.env.ADMIN_EMAIL?.trim().toLowerCase() || '',
-  adminBootstrapPassword: process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim() || '',
+  adminBootstrapPassword:
+    process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim() || process.env.ADMIN_PASSWORD?.trim() || '',
   email: {
     host: process.env.EMAIL_HOST?.trim() || '',
     port: Number(process.env.EMAIL_PORT) || 587,

@@ -5,10 +5,9 @@ import { AdminUser } from '../types';
 interface AuthContextValue {
   admin: AdminUser | null;
   token: string | null;
-  needsSetup: boolean;
+  adminConfigured: boolean;
   checking: boolean;
   login: (email: string, password: string) => Promise<void>;
-  setupFirstAdmin: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   updateLocalAdmin: (user: AdminUser) => void;
   refreshStatus: () => Promise<void>;
@@ -19,15 +18,15 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [admin, setAdmin] = useState<AdminUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [needsSetup, setNeedsSetup] = useState(false);
+  const [adminConfigured, setAdminConfigured] = useState(true);
   const [checking, setChecking] = useState(true);
 
   const refreshStatus = useCallback(async () => {
     try {
       const status = await api.getAuthStatus();
-      setNeedsSetup(status.needsSetup);
+      setAdminConfigured(status.adminConfigured);
     } catch {
-      setNeedsSetup(false);
+      setAdminConfigured(true);
     } finally {
       setChecking(false);
     }
@@ -41,16 +40,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setApiAuthToken(nextToken);
     setToken(nextToken);
     setAdmin(nextAdmin);
-    setNeedsSetup(false);
   };
 
   const login = async (email: string, password: string) => {
     const res = await api.loginAdmin({ email, password });
-    applySession(res.token, res.admin);
-  };
-
-  const setupFirstAdmin = async (name: string, email: string, password: string) => {
-    const res = await api.setupAdmin({ name, email, password });
     applySession(res.token, res.admin);
   };
 
@@ -74,10 +67,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         admin,
         token,
-        needsSetup,
+        adminConfigured,
         checking,
         login,
-        setupFirstAdmin,
         logout,
         updateLocalAdmin,
         refreshStatus,
