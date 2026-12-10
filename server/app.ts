@@ -58,7 +58,7 @@ export async function createApp(): Promise<{ app: Express; dbMode: 'mongodb' | '
   if (!fs.existsSync(UPLOADS_DIR)) {
     fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   }
-  app.use('/uploads', express.static(UPLOADS_DIR));
+  app.use(['/uploads', '/api/uploads'], express.static(UPLOADS_DIR));
 
   // Dynamic robots.txt (available directly and via Vercel /api/robots.txt rewrite)
   app.get(['/robots.txt', '/api/robots.txt'], async (req, res) => {

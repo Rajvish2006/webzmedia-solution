@@ -3,30 +3,26 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/index.ts": {
+    "api/**/*.ts": {
       "includeFiles": "{dist/index.html,api/_index.html}"
     }
   },
   "rewrites": [
     {
       "source": "/robots.txt",
-      "destination": "/api/robots.txt"
+      "destination": "/api?__vercel_path=/robots.txt"
     },
     {
       "source": "/sitemap.xml",
-      "destination": "/api/sitemap.xml"
-    },
-    {
-      "source": "/api/(.*)",
-      "destination": "/api"
+      "destination": "/api?__vercel_path=/sitemap.xml"
     },
     {
       "source": "/uploads/(.*)",
-      "destination": "/api"
+      "destination": "/api?__vercel_path=/uploads/$1"
     },
     {
       "source": "/((?!api/|assets/|src/assets/|uploads/|favicon\\.svg|robots\\.txt|sitemap\\.xml).*)",
-      "destination": "/api/ssr?__path=/$1"
+      "destination": "/api?__vercel_path=/api/ssr&__path=/$1"
     }
   ]
 }

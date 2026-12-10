@@ -1,11 +1,13 @@
 import { Request } from 'express';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { env } from '../config/env.js';
 import { db } from './dataStore.js';
 import { escapeHtml } from '../validators/input.js';
 
 let cachedShellHtml: string | null = null;
+const __moduleDir = path.dirname(fileURLToPath(import.meta.url));
 
 export function resolveBaseUrl(req: Request): string {
   const forwardedProto = req.headers['x-forwarded-proto'];
@@ -30,6 +32,8 @@ export function readBuiltHtmlShell(): string | null {
   const candidates = [
     path.resolve(process.cwd(), 'api', '_index.html'),
     path.resolve(process.cwd(), 'dist', 'index.html'),
+    path.resolve(__moduleDir, '..', '..', 'api', '_index.html'),
+    path.resolve(__moduleDir, '..', '..', 'dist', 'index.html'),
     path.resolve(process.cwd(), 'index.html'),
   ];
   for (const filePath of candidates) {

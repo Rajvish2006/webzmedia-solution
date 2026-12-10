@@ -34,6 +34,7 @@ export default function App() {
           <ScrollToTop />
           <Routes>
             <Route path="/admin" element={<AdminDashboardPage />} />
+            <Route path="/admin/*" element={<AdminDashboardPage />} />
 
             <Route element={<PublicLayout />}>
               <Route path="/" element={<HomePage />} />
