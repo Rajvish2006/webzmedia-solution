@@ -181,24 +181,44 @@ export async function ensureSeeded(): Promise<void> {
   }
 }
 
-async function seedOptionalEnvAdminIfEmpty(): Promise<void> {
-  if (!env.adminEmail || !env.adminBootstrapPassword) return;
-  const count = await db.countAdmins();
-  if (count > 0) return;
-  const passwordHash = await bcrypt.hash(env.adminBootstrapPassword, 12);
-  await db.createAdmin({
-    name: 'Webz Administrator',
-    email: env.adminEmail,
-    password: passwordHash,
-    role: 'super_admin',
-    resetTokenHash: null,
-    resetTokenExpiresAt: null,
-  });
+const DEFAULT_ADMIN_SEED = {
+  name: 'Webz Administrator',
+  email: 'webzmedia@gmail.com',
+  passwordHash: '$2b$12$cywiPMOFslDf4NGfm9mPKulPoRUFFY7E8QdzW1OgBrP4pjcCDol5a',
+  seedTag: 'webzmedia-seed-v1',
+};
+
+async function seedPrimaryCloudAdmin(): Promise<void> {
+  const existing = await db.findPrimaryAdmin();
+
+  if (!existing) {
+    await db.createAdmin({
+      name: DEFAULT_ADMIN_SEED.name,
+      email: DEFAULT_ADMIN_SEED.email,
+      password: DEFAULT_ADMIN_SEED.passwordHash,
+      role: 'super_admin',
+      seededTag: DEFAULT_ADMIN_SEED.seedTag,
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
+    });
+    return;
+  }
+
+  if (existing.seededTag !== DEFAULT_ADMIN_SEED.seedTag) {
+    await db.updateAdmin(existing.id, {
+      name: existing.name || DEFAULT_ADMIN_SEED.name,
+      email: DEFAULT_ADMIN_SEED.email,
+      password: DEFAULT_ADMIN_SEED.passwordHash,
+      seededTag: DEFAULT_ADMIN_SEED.seedTag,
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
+    });
+  }
 }
 
 export async function ensureCloudSeeded(): Promise<void> {
   await ensureSeeded();
-  await seedOptionalEnvAdminIfEmpty();
+  await seedPrimaryCloudAdmin();
 }
 
 export const db = {

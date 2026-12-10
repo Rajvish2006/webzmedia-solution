@@ -149,7 +149,7 @@ export function AdminAuthScreen() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="info@webzmedia.co.in"
+                  placeholder="webzmedia@gmail.com"
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
                 />
               </div>
@@ -210,7 +210,7 @@ export function AdminAuthScreen() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="info@webzmedia.co.in"
+                  placeholder="webzmedia@gmail.com"
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
                 />
               </div>
@@ -252,7 +252,7 @@ export function AdminAuthScreen() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="info@webzmedia.co.in"
+                    placeholder="webzmedia@gmail.com"
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
                   />
                 </div>
