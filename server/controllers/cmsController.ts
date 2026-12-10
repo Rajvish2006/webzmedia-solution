@@ -1,0 +1,591 @@
+import { Request, Response } from 'express';
+import { AuthenticatedRequest } from '../middleware/auth.js';
+import { db } from '../services/dataStore.js';
+import { storeUploadedImage } from '../services/mediaService.js';
+import {
+  isSafeMediaOrLinkUrl,
+  sanitizeRichText,
+  sanitizeString,
+  slugify,
+} from '../validators/input.js';
+
+function cleanArray(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  return input.map((v) => sanitizeString(v, 300)).filter(Boolean);
+}
+
+// ---------------- Dashboard Stats ----------------
+export async function getDashboardStats(_req: Request, res: Response): Promise<void> {
+  const [enquiries, services, blogs, portfolio, testimonials, pricing] = await Promise.all([
+    db.listEnquiries(),
+    db.listServices(true),
+    db.listBlogs(true),
+    db.listPortfolio(true),
+    db.listTestimonials(true),
+    db.listPricing(true),
+  ]);
+
+  res.json({
+    totalEnquiries: enquiries.length,
+    newEnquiries: enquiries.filter((e) => e.status === 'New').length,
+    totalServices: services.length,
+    totalBlogs: blogs.length,
+    totalPortfolio: portfolio.length,
+    totalTestimonials: testimonials.length,
+    totalPricingPackages: pricing.length,
+    recentEnquiries: enquiries.slice(0, 5),
+  });
+}
+
+// ---------------- Services ----------------
+export async function listServices(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const includeInactive = req.query.all === 'true' && Boolean(req.headers.authorization);
+  const items = await db.listServices(includeInactive);
+  res.json(items);
+}
+
+export async function getServiceBySlug(req: Request, res: Response): Promise<void> {
+  const item = await db.findServiceBySlug(String(req.params.slug));
+  if (!item) {
+    res.status(404).json({ message: 'Service not found.' });
+    return;
+  }
+  res.json(item);
+}
+
+export async function createService(req: Request, res: Response): Promise<void> {
+  const title = sanitizeString(req.body.title, 120);
+  const rawSlug = sanitizeString(req.body.slug, 140) || title;
+  const slug = slugify(rawSlug);
+  const shortDescription = sanitizeString(req.body.shortDescription, 400);
+  const description = sanitizeRichText(req.body.description, 15000);
+  const icon = sanitizeString(req.body.icon, 40) || 'Globe';
+  const image = sanitizeString(req.body.image, 500);
+
+  if (!title || !slug || !shortDescription || !description) {
+    res.status(400).json({ message: 'Title, short description, and full description are required.' });
+    return;
+  }
+  if (!isSafeMediaOrLinkUrl(image)) {
+    res.status(400).json({ message: 'Invalid image URL.' });
+    return;
+  }
+
+  try {
+    const created = await db.createService({
+      title,
+      slug,
+      shortDescription,
+      description,
+      icon,
+      image,
+      features: cleanArray(req.body.features),
+      deliverables: cleanArray(req.body.deliverables),
+      status: req.body.status === 'inactive' ? 'inactive' : 'active',
+      order: Number(req.body.order) || 0,
+      seo: {
+        metaTitle: sanitizeString(req.body.seo?.metaTitle, 140),
+        metaDescription: sanitizeString(req.body.seo?.metaDescription, 300),
+        keywords: sanitizeString(req.body.seo?.keywords, 300),
+      },
+    });
+    res.status(201).json(created);
+  } catch (error) {
+    res.status(400).json({ message: (error as Error).message });
+  }
+}
+
+export async function updateService(req: Request, res: Response): Promise<void> {
+  const patch: Record<string, unknown> = {};
+  if (req.body.title !== undefined) patch.title = sanitizeString(req.body.title, 120);
+  if (req.body.slug !== undefined) patch.slug = slugify(sanitizeString(req.body.slug, 140));
+  if (req.body.shortDescription !== undefined)
+    patch.shortDescription = sanitizeString(req.body.shortDescription, 400);
+  if (req.body.description !== undefined) patch.description = sanitizeRichText(req.body.description, 15000);
+  if (req.body.icon !== undefined) patch.icon = sanitizeString(req.body.icon, 40);
+  if (req.body.image !== undefined) {
+    const img = sanitizeString(req.body.image, 500);
+    if (!isSafeMediaOrLinkUrl(img)) {
+      res.status(400).json({ message: 'Invalid image URL.' });
+      return;
+    }
+    patch.image = img;
+  }
+  if (req.body.features !== undefined) patch.features = cleanArray(req.body.features);
+  if (req.body.deliverables !== undefined) patch.deliverables = cleanArray(req.body.deliverables);
+  if (req.body.status !== undefined) patch.status = req.body.status === 'inactive' ? 'inactive' : 'active';
+  if (req.body.order !== undefined) patch.order = Number(req.body.order) || 0;
+  if (req.body.seo !== undefined) {
+    patch.seo = {
+      metaTitle: sanitizeString(req.body.seo?.metaTitle, 140),
+      metaDescription: sanitizeString(req.body.seo?.metaDescription, 300),
+      keywords: sanitizeString(req.body.seo?.keywords, 300),
+    };
+  }
+
+  try {
+    const updated = await db.updateService(String(req.params.id), patch);
+    if (!updated) {
+      res.status(404).json({ message: 'Service not found.' });
+      return;
+    }
+    res.json(updated);
+  } catch (error) {
+    res.status(400).json({ message: (error as Error).message });
+  }
+}
+
+export async function deleteService(req: Request, res: Response): Promise<void> {
+  const deleted = await db.deleteService(String(req.params.id));
+  if (!deleted) {
+    res.status(404).json({ message: 'Service not found.' });
+    return;
+  }
+  res.json({ message: 'Service deleted.' });
+}
+
+// ---------------- Pricing ----------------
+export async function listPricing(req: Request, res: Response): Promise<void> {
+  const includeInactive = req.query.all === 'true' && Boolean(req.headers.authorization);
+  const items = await db.listPricing(includeInactive);
+  res.json(items);
+}
+
+export async function createPricing(req: Request, res: Response): Promise<void> {
+  const title = sanitizeString(req.body.title, 120);
+  const category = sanitizeString(req.body.category, 80);
+  const price = Number(req.body.price);
+  const discountedPrice =
+    req.body.discountedPrice !== undefined && req.body.discountedPrice !== '' && req.body.discountedPrice !== null
+      ? Number(req.body.discountedPrice)
+      : null;
+  const duration = sanitizeString(req.body.duration, 60) || 'Per Month';
+  const description = sanitizeString(req.body.description, 400);
+
+  if (!title || !category || Number.isNaN(price) || price < 0) {
+    res.status(400).json({ message: 'Package title, category, and valid price are required.' });
+    return;
+  }
+
+  const created = await db.createPricing({
+    title,
+    category,
+    price,
+    discountedPrice,
+    currency: sanitizeString(req.body.currency, 10) || 'INR',
+    duration,
+    description,
+    features: cleanArray(req.body.features),
+    isPopular: Boolean(req.body.isPopular),
+    status: req.body.status === 'inactive' ? 'inactive' : 'active',
+    order: Number(req.body.order) || 0,
+  });
+  res.status(201).json(created);
+}
+
+export async function updatePricing(req: Request, res: Response): Promise<void> {
+  const patch: Record<string, unknown> = {};
+  if (req.body.title !== undefined) patch.title = sanitizeString(req.body.title, 120);
+  if (req.body.category !== undefined) patch.category = sanitizeString(req.body.category, 80);
+  if (req.body.price !== undefined) patch.price = Math.max(0, Number(req.body.price) || 0);
+  if (req.body.discountedPrice !== undefined) {
+    patch.discountedPrice =
+      req.body.discountedPrice === '' || req.body.discountedPrice === null
+        ? null
+        : Math.max(0, Number(req.body.discountedPrice) || 0);
+  }
+  if (req.body.currency !== undefined) patch.currency = sanitizeString(req.body.currency, 10) || 'INR';
+  if (req.body.duration !== undefined) patch.duration = sanitizeString(req.body.duration, 60);
+  if (req.body.description !== undefined) patch.description = sanitizeString(req.body.description, 400);
+  if (req.body.features !== undefined) patch.features = cleanArray(req.body.features);
+  if (req.body.isPopular !== undefined) patch.isPopular = Boolean(req.body.isPopular);
+  if (req.body.status !== undefined) patch.status = req.body.status === 'inactive' ? 'inactive' : 'active';
+  if (req.body.order !== undefined) patch.order = Number(req.body.order) || 0;
+
+  const updated = await db.updatePricing(String(req.params.id), patch);
+  if (!updated) {
+    res.status(404).json({ message: 'Pricing package not found.' });
+    return;
+  }
+  res.json(updated);
+}
+
+export async function deletePricing(req: Request, res: Response): Promise<void> {
+  const deleted = await db.deletePricing(String(req.params.id));
+  if (!deleted) {
+    res.status(404).json({ message: 'Pricing package not found.' });
+    return;
+  }
+  res.json({ message: 'Pricing package deleted.' });
+}
+
+// ---------------- Blogs ----------------
+export async function listBlogs(req: Request, res: Response): Promise<void> {
+  const includeDrafts = req.query.all === 'true' && Boolean(req.headers.authorization);
+  const items = await db.listBlogs(includeDrafts);
+  res.json(items);
+}
+
+export async function getBlogBySlug(req: Request, res: Response): Promise<void> {
+  const item = await db.findBlogBySlug(String(req.params.slug));
+  if (!item) {
+    res.status(404).json({ message: 'Blog article not found.' });
+    return;
+  }
+  res.json(item);
+}
+
+export async function createBlog(req: Request, res: Response): Promise<void> {
+  const title = sanitizeString(req.body.title, 180);
+  const slug = slugify(sanitizeString(req.body.slug, 180) || title);
+  const excerpt = sanitizeString(req.body.excerpt, 500);
+  const content = sanitizeRichText(req.body.content, 40000);
+  const featuredImage = sanitizeString(req.body.featuredImage, 500);
+  const author = sanitizeString(req.body.author, 80) || 'Webz Editorial Team';
+  const category = sanitizeString(req.body.category, 60) || 'Digital Marketing';
+
+  if (!title || !slug || !excerpt || !content) {
+    res.status(400).json({ message: 'Title, excerpt, and article content are required.' });
+    return;
+  }
+  if (!isSafeMediaOrLinkUrl(featuredImage)) {
+    res.status(400).json({ message: 'Invalid featured image URL.' });
+    return;
+  }
+
+  try {
+    const created = await db.createBlog({
+      title,
+      slug,
+      excerpt,
+      content,
+      featuredImage,
+      author,
+      category,
+      tags: cleanArray(req.body.tags),
+      status: req.body.status === 'draft' ? 'draft' : 'published',
+      publishedAt: req.body.publishedAt ? new Date(req.body.publishedAt).toISOString() : new Date().toISOString(),
+      seo: {
+        metaTitle: sanitizeString(req.body.seo?.metaTitle, 140),
+        metaDescription: sanitizeString(req.body.seo?.metaDescription, 300),
+        keywords: sanitizeString(req.body.seo?.keywords, 300),
+      },
+    });
+    res.status(201).json(created);
+  } catch (error) {
+    res.status(400).json({ message: (error as Error).message });
+  }
+}
+
+export async function updateBlog(req: Request, res: Response): Promise<void> {
+  const patch: Record<string, unknown> = {};
+  if (req.body.title !== undefined) patch.title = sanitizeString(req.body.title, 180);
+  if (req.body.slug !== undefined) patch.slug = slugify(sanitizeString(req.body.slug, 180));
+  if (req.body.excerpt !== undefined) patch.excerpt = sanitizeString(req.body.excerpt, 500);
+  if (req.body.content !== undefined) patch.content = sanitizeRichText(req.body.content, 40000);
+  if (req.body.featuredImage !== undefined) {
+    const img = sanitizeString(req.body.featuredImage, 500);
+    if (!isSafeMediaOrLinkUrl(img)) {
+      res.status(400).json({ message: 'Invalid image URL.' });
+      return;
+    }
+    patch.featuredImage = img;
+  }
+  if (req.body.author !== undefined) patch.author = sanitizeString(req.body.author, 80);
+  if (req.body.category !== undefined) patch.category = sanitizeString(req.body.category, 60);
+  if (req.body.tags !== undefined) patch.tags = cleanArray(req.body.tags);
+  if (req.body.status !== undefined) patch.status = req.body.status === 'draft' ? 'draft' : 'published';
+  if (req.body.publishedAt !== undefined) patch.publishedAt = new Date(req.body.publishedAt).toISOString();
+  if (req.body.seo !== undefined) {
+    patch.seo = {
+      metaTitle: sanitizeString(req.body.seo?.metaTitle, 140),
+      metaDescription: sanitizeString(req.body.seo?.metaDescription, 300),
+      keywords: sanitizeString(req.body.seo?.keywords, 300),
+    };
+  }
+
+  try {
+    const updated = await db.updateBlog(String(req.params.id), patch);
+    if (!updated) {
+      res.status(404).json({ message: 'Blog article not found.' });
+      return;
+    }
+    res.json(updated);
+  } catch (error) {
+    res.status(400).json({ message: (error as Error).message });
+  }
+}
+
+export async function deleteBlog(req: Request, res: Response): Promise<void> {
+  const deleted = await db.deleteBlog(String(req.params.id));
+  if (!deleted) {
+    res.status(404).json({ message: 'Blog article not found.' });
+    return;
+  }
+  res.json({ message: 'Blog article deleted.' });
+}
+
+// ---------------- Portfolio ----------------
+export async function listPortfolio(req: Request, res: Response): Promise<void> {
+  const includeInactive = req.query.all === 'true' && Boolean(req.headers.authorization);
+  const items = await db.listPortfolio(includeInactive);
+  res.json(items);
+}
+
+export async function getPortfolioBySlug(req: Request, res: Response): Promise<void> {
+  const item = await db.findPortfolioBySlug(String(req.params.slug));
+  if (!item) {
+    res.status(404).json({ message: 'Portfolio project not found.' });
+    return;
+  }
+  res.json(item);
+}
+
+export async function createPortfolio(req: Request, res: Response): Promise<void> {
+  const title = sanitizeString(req.body.title, 150);
+  const slug = slugify(sanitizeString(req.body.slug, 160) || title);
+  const category = sanitizeString(req.body.category, 80);
+  const clientName = sanitizeString(req.body.clientName, 120);
+  const description = sanitizeRichText(req.body.description, 15000);
+  const outcomeMetric = sanitizeString(req.body.outcomeMetric, 120);
+  const thumbnail = sanitizeString(req.body.thumbnail, 500);
+  const projectUrl = sanitizeString(req.body.projectUrl, 500);
+
+  if (!title || !slug || !category || !description) {
+    res.status(400).json({ message: 'Title, category, and description are required.' });
+    return;
+  }
+  if (!isSafeMediaOrLinkUrl(thumbnail) || !isSafeMediaOrLinkUrl(projectUrl)) {
+    res.status(400).json({ message: 'Invalid thumbnail or project URL.' });
+    return;
+  }
+
+  try {
+    const created = await db.createPortfolio({
+      title,
+      slug,
+      category,
+      clientName,
+      description,
+      outcomeMetric,
+      thumbnail,
+      projectImages: cleanArray(req.body.projectImages).filter(isSafeMediaOrLinkUrl),
+      projectUrl,
+      status: req.body.status === 'inactive' ? 'inactive' : 'active',
+    });
+    res.status(201).json(created);
+  } catch (error) {
+    res.status(400).json({ message: (error as Error).message });
+  }
+}
+
+export async function updatePortfolio(req: Request, res: Response): Promise<void> {
+  const patch: Record<string, unknown> = {};
+  if (req.body.title !== undefined) patch.title = sanitizeString(req.body.title, 150);
+  if (req.body.slug !== undefined) patch.slug = slugify(sanitizeString(req.body.slug, 160));
+  if (req.body.category !== undefined) patch.category = sanitizeString(req.body.category, 80);
+  if (req.body.clientName !== undefined) patch.clientName = sanitizeString(req.body.clientName, 120);
+  if (req.body.description !== undefined) patch.description = sanitizeRichText(req.body.description, 15000);
+  if (req.body.outcomeMetric !== undefined) patch.outcomeMetric = sanitizeString(req.body.outcomeMetric, 120);
+  if (req.body.thumbnail !== undefined) {
+    const thumb = sanitizeString(req.body.thumbnail, 500);
+    if (!isSafeMediaOrLinkUrl(thumb)) {
+      res.status(400).json({ message: 'Invalid thumbnail URL.' });
+      return;
+    }
+    patch.thumbnail = thumb;
+  }
+  if (req.body.projectImages !== undefined) {
+    patch.projectImages = cleanArray(req.body.projectImages).filter(isSafeMediaOrLinkUrl);
+  }
+  if (req.body.projectUrl !== undefined) {
+    const url = sanitizeString(req.body.projectUrl, 500);
+    if (!isSafeMediaOrLinkUrl(url)) {
+      res.status(400).json({ message: 'Invalid project URL.' });
+      return;
+    }
+    patch.projectUrl = url;
+  }
+  if (req.body.status !== undefined) patch.status = req.body.status === 'inactive' ? 'inactive' : 'active';
+
+  try {
+    const updated = await db.updatePortfolio(String(req.params.id), patch);
+    if (!updated) {
+      res.status(404).json({ message: 'Portfolio project not found.' });
+      return;
+    }
+    res.json(updated);
+  } catch (error) {
+    res.status(400).json({ message: (error as Error).message });
+  }
+}
+
+export async function deletePortfolio(req: Request, res: Response): Promise<void> {
+  const deleted = await db.deletePortfolio(String(req.params.id));
+  if (!deleted) {
+    res.status(404).json({ message: 'Portfolio project not found.' });
+    return;
+  }
+  res.json({ message: 'Portfolio project deleted.' });
+}
+
+// ---------------- Testimonials ----------------
+export async function listTestimonials(req: Request, res: Response): Promise<void> {
+  const includeInactive = req.query.all === 'true' && Boolean(req.headers.authorization);
+  const items = await db.listTestimonials(includeInactive);
+  res.json(items);
+}
+
+export async function createTestimonial(req: Request, res: Response): Promise<void> {
+  const customerName = sanitizeString(req.body.customerName, 100);
+  const role = sanitizeString(req.body.role, 80) || 'Founder';
+  const companyName = sanitizeString(req.body.companyName, 120);
+  const profileImage = sanitizeString(req.body.profileImage, 500);
+  const review = sanitizeString(req.body.review, 1500);
+  const rating = Math.min(5, Math.max(1, Number(req.body.rating) || 5));
+
+  if (!customerName || !companyName || !review) {
+    res.status(400).json({ message: 'Customer name, company name, and review are required.' });
+    return;
+  }
+  if (!isSafeMediaOrLinkUrl(profileImage)) {
+    res.status(400).json({ message: 'Invalid profile image URL.' });
+    return;
+  }
+
+  const created = await db.createTestimonial({
+    customerName,
+    role,
+    companyName,
+    profileImage,
+    review,
+    rating,
+    status: req.body.status === 'inactive' ? 'inactive' : 'active',
+  });
+  res.status(201).json(created);
+}
+
+export async function updateTestimonial(req: Request, res: Response): Promise<void> {
+  const patch: Record<string, unknown> = {};
+  if (req.body.customerName !== undefined) patch.customerName = sanitizeString(req.body.customerName, 100);
+  if (req.body.role !== undefined) patch.role = sanitizeString(req.body.role, 80);
+  if (req.body.companyName !== undefined) patch.companyName = sanitizeString(req.body.companyName, 120);
+  if (req.body.profileImage !== undefined) {
+    const img = sanitizeString(req.body.profileImage, 500);
+    if (!isSafeMediaOrLinkUrl(img)) {
+      res.status(400).json({ message: 'Invalid profile image URL.' });
+      return;
+    }
+    patch.profileImage = img;
+  }
+  if (req.body.review !== undefined) patch.review = sanitizeString(req.body.review, 1500);
+  if (req.body.rating !== undefined) patch.rating = Math.min(5, Math.max(1, Number(req.body.rating) || 5));
+  if (req.body.status !== undefined) patch.status = req.body.status === 'inactive' ? 'inactive' : 'active';
+
+  const updated = await db.updateTestimonial(String(req.params.id), patch);
+  if (!updated) {
+    res.status(404).json({ message: 'Testimonial not found.' });
+    return;
+  }
+  res.json(updated);
+}
+
+export async function deleteTestimonial(req: Request, res: Response): Promise<void> {
+  const deleted = await db.deleteTestimonial(String(req.params.id));
+  if (!deleted) {
+    res.status(404).json({ message: 'Testimonial not found.' });
+    return;
+  }
+  res.json({ message: 'Testimonial deleted.' });
+}
+
+// ---------------- Website Settings ----------------
+export async function getSettings(_req: Request, res: Response): Promise<void> {
+  const settings = await db.getSettings();
+  res.json(settings);
+}
+
+export async function updateSettings(req: Request, res: Response): Promise<void> {
+  const patch: Record<string, unknown> = {};
+  if (req.body.companyName !== undefined) patch.companyName = sanitizeString(req.body.companyName, 120);
+  if (req.body.logo !== undefined) {
+    const logo = sanitizeString(req.body.logo, 500);
+    if (!isSafeMediaOrLinkUrl(logo)) {
+      res.status(400).json({ message: 'Invalid logo URL.' });
+      return;
+    }
+    patch.logo = logo;
+  }
+  if (req.body.phone !== undefined) patch.phone = sanitizeString(req.body.phone, 40);
+  if (req.body.whatsappNumber !== undefined) patch.whatsappNumber = sanitizeString(req.body.whatsappNumber, 40);
+  if (req.body.email !== undefined) patch.email = sanitizeString(req.body.email, 140);
+  if (req.body.address !== undefined) patch.address = sanitizeString(req.body.address, 300);
+  if (req.body.mapsUrl !== undefined) {
+    const mapsUrl = sanitizeString(req.body.mapsUrl, 600);
+    if (!isSafeMediaOrLinkUrl(mapsUrl)) {
+      res.status(400).json({ message: 'Invalid Google Maps URL.' });
+      return;
+    }
+    patch.mapsUrl = mapsUrl;
+  }
+  if (req.body.footerDescription !== undefined) {
+    patch.footerDescription = sanitizeString(req.body.footerDescription, 600);
+  }
+  if (req.body.socialLinks && typeof req.body.socialLinks === 'object') {
+    const fb = sanitizeString(req.body.socialLinks.facebook, 400);
+    const ig = sanitizeString(req.body.socialLinks.instagram, 400);
+    const yt = sanitizeString(req.body.socialLinks.youtube, 400);
+    if (!isSafeMediaOrLinkUrl(fb) || !isSafeMediaOrLinkUrl(ig) || !isSafeMediaOrLinkUrl(yt)) {
+      res.status(400).json({ message: 'Invalid social profile URL.' });
+      return;
+    }
+    patch.socialLinks = { facebook: fb, instagram: ig, youtube: yt };
+  }
+  if (req.body.homepageContent && typeof req.body.homepageContent === 'object') {
+    const hc = req.body.homepageContent;
+    patch.homepageContent = {
+      heroTitle: sanitizeString(hc.heroTitle, 200),
+      heroSubtitle: sanitizeString(hc.heroSubtitle, 600),
+      heroImage: isSafeMediaOrLinkUrl(sanitizeString(hc.heroImage, 500))
+        ? sanitizeString(hc.heroImage, 500)
+        : '',
+      aboutHeading: sanitizeString(hc.aboutHeading, 150),
+      aboutDescription: sanitizeString(hc.aboutDescription, 1200),
+      aboutMission: sanitizeString(hc.aboutMission, 800),
+      aboutVision: sanitizeString(hc.aboutVision, 800),
+      aboutImage: isSafeMediaOrLinkUrl(sanitizeString(hc.aboutImage, 500))
+        ? sanitizeString(hc.aboutImage, 500)
+        : '',
+      ctaHeading: sanitizeString(hc.ctaHeading, 200),
+      ctaDescription: sanitizeString(hc.ctaDescription, 500),
+    };
+  }
+  if (req.body.seoSettings && typeof req.body.seoSettings === 'object') {
+    const sc = req.body.seoSettings;
+    patch.seoSettings = {
+      defaultTitle: sanitizeString(sc.defaultTitle, 160),
+      defaultDescription: sanitizeString(sc.defaultDescription, 320),
+      keywords: sanitizeString(sc.keywords, 500),
+      googleAnalyticsId: sanitizeString(sc.googleAnalyticsId, 40),
+      googleSearchConsoleTag: sanitizeString(sc.googleSearchConsoleTag, 200),
+    };
+  }
+
+  const updated = await db.updateSettings(patch);
+  res.json(updated);
+}
+
+// ---------------- Image Upload ----------------
+export async function uploadImage(req: Request, res: Response): Promise<void> {
+  if (!req.file) {
+    res.status(400).json({ message: 'No image file provided.' });
+    return;
+  }
+
+  try {
+    const result = await storeUploadedImage(req.file);
+    res.status(201).json(result);
+  } catch (error) {
+    res.status(400).json({ message: (error as Error).message });
+  }
+}
