@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Briefcase,
@@ -43,6 +43,12 @@ const ADMIN_TABS = [
 export function AdminDashboardPage() {
   const { admin, checking, logout } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
+
+  useEffect(() => {
+    if (!admin) {
+      setActiveTab('overview');
+    }
+  }, [admin]);
 
   if (checking) {
     return (

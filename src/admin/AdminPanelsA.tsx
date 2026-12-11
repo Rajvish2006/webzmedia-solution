@@ -8,11 +8,13 @@ import { ImageUploadField } from './ImageUploadField';
 export function OverviewPanel({ onNavigate }: { onNavigate: (tab: string) => void }) {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     api
       .getDashboardStats()
       .then(setStats)
+      .catch((err) => setError(extractErrorMessage(err)))
       .finally(() => setLoading(false));
   }, []);
 
@@ -22,6 +24,14 @@ export function OverviewPanel({ onNavigate }: { onNavigate: (tab: string) => voi
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="h-28 rounded-xl border border-emerald-200 bg-[#EBF8F0] animate-pulse" />
         ))}
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">
+        {error}
       </div>
     );
   }
@@ -185,7 +195,14 @@ export function EnquiriesPanel() {
   const handleDelete = async (id: string) => {
     await api.deleteEnquiry(id);
     setItems((prev) => prev.filter((it) => it.id !== id));
-    if (selected?.id === id) setSelected(null);
+    if (selected?.id === id) {
+      setSelected(null);
+      setNotes('');
+      setReplySubject('');
+      setReplyMessage('');
+      setReplyStatus('');
+      setReplyError('');
+    }
   };
 
   const filtered = filter === 'All' ? items : items.filter((e) => e.status === filter);

@@ -16,6 +16,7 @@ const adminSchema = new Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
     password: { type: String, required: true },
     role: { type: String, enum: ['admin', 'super_admin'], default: 'super_admin' },
+    tokenVersion: { type: Number, default: 0 },
     seededTag: { type: String, default: '' },
     resetTokenHash: { type: String, default: null },
     resetTokenExpiresAt: { type: Date, default: null },

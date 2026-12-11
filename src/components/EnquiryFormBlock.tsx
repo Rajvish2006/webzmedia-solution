@@ -115,7 +115,11 @@ export function EnquiryFormBlock({ defaultService = '', compact = false }: Enqui
       setEmail('');
       setPhone('');
       setCompany('');
+      setService(defaultService || services[0]?.title || '');
+      setBudget(BUDGET_RANGES[1]);
       setMessage('');
+      setCaptchaAnswer('');
+      setHoneypot('');
       loadCaptcha();
     } catch (err) {
       setError(extractErrorMessage(err));

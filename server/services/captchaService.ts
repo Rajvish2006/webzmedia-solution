@@ -1,7 +1,21 @@
 import crypto from 'crypto';
 import { env } from '../config/env.js';
 
-const usedNonces = new Set<string>();
+const usedNonces = new Map<string, number>();
+
+function pruneExpiredNonces(now: number): void {
+  for (const [nonce, exp] of usedNonces.entries()) {
+    if (now > exp) {
+      usedNonces.delete(nonce);
+    }
+  }
+  if (usedNonces.size > 5000) {
+    const oldestKey = usedNonces.keys().next().value;
+    if (oldestKey) {
+      usedNonces.delete(oldestKey);
+    }
+  }
+}
 
 function signPayload(payloadB64: string): string {
   return crypto.createHmac('sha256', env.captchaSecret).update(payloadB64).digest('hex');
@@ -36,19 +50,18 @@ export function verifyCaptchaToken(token: string, userAnswer: string): boolean {
   }
 
   try {
+    const now = Date.now();
     const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
       answer: string;
       exp: number;
       nonce: string;
     };
-    if (Date.now() > parsed.exp) return false;
+    if (now > parsed.exp) return false;
     if (usedNonces.has(parsed.nonce)) return false;
     if (parsed.answer !== userAnswer.trim()) return false;
 
-    usedNonces.add(parsed.nonce);
-    if (usedNonces.size > 5000) {
-      usedNonces.clear();
-    }
+    pruneExpiredNonces(now);
+    usedNonces.set(parsed.nonce, parsed.exp);
     return true;
   } catch {
     return false;

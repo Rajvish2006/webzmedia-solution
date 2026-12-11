@@ -14,6 +14,7 @@ export interface AdminRecord {
   email: string;
   password: string;
   role: 'admin' | 'super_admin';
+  tokenVersion?: number;
   seededTag?: string;
   resetTokenHash?: string | null;
   resetTokenExpiresAt?: string | null;

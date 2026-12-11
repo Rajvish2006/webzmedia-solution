@@ -11,21 +11,36 @@ import {
   WebsiteSettings,
 } from '../types';
 
-const baseURL = import.meta.env.VITE_API_URL
-  ? `${String(import.meta.env.VITE_API_URL).replace(/\/$/, '')}/api`
+const rawApiUrl = import.meta.env.VITE_API_URL
+  ? String(import.meta.env.VITE_API_URL).trim().replace(/\/+$/, '')
+  : '';
+const baseURL = rawApiUrl
+  ? rawApiUrl.endsWith('/api')
+    ? rawApiUrl
+    : `${rawApiUrl}/api`
   : '/api';
 
 export const apiClient = axios.create({
   baseURL,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
 let memoryToken: string | null = null;
+let onUnauthorizedCallback: (() => void) | null = null;
+
+export function getStoredAuthToken(): string | null {
+  return memoryToken;
+}
 
 export function setApiAuthToken(token: string | null): void {
   memoryToken = token;
+}
+
+export function setOnUnauthorizedHandler(handler: (() => void) | null): void {
+  onUnauthorizedCallback = handler;
 }
 
 apiClient.interceptors.request.use((config) => {
@@ -34,6 +49,26 @@ apiClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      const reqUrl = String(error.config?.url || '');
+      const isExpectedUnauthProbe =
+        reqUrl.includes('/auth/me') ||
+        reqUrl.includes('/auth/login') ||
+        reqUrl.includes('/auth/activate-cloud-admin') ||
+        reqUrl.includes('/auth/forgot-password') ||
+        reqUrl.includes('/auth/reset-password');
+      if (!isExpectedUnauthProbe) {
+        setApiAuthToken(null);
+        onUnauthorizedCallback?.();
+      }
+    }
+    return Promise.reject(error);
+  }
+);
 
 export function extractErrorMessage(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
   if (axios.isAxiosError(err)) {
@@ -146,9 +181,7 @@ export const api = {
   // Auth
   getAuthStatus: () =>
     apiClient
-      .get<{ adminConfigured: boolean; cloudAdminExists: boolean; databaseMode: 'mongodb' | 'local-store' }>(
-        '/auth/status'
-      )
+      .get<{ adminConfigured: boolean; cloudAdminExists: boolean }>('/auth/status')
       .then((r) => r.data),
   activateCloudAdmin: (payload: { name: string; email: string; password: string }) =>
     apiClient.post<{ token: string; admin: AdminUser }>('/auth/activate-cloud-admin', payload).then((r) => r.data),
@@ -161,7 +194,9 @@ export const api = {
     apiClient.post<{ message: string }>('/auth/reset-password', payload).then((r) => r.data),
   getMe: () => apiClient.get<{ admin: AdminUser }>('/auth/me').then((r) => r.data),
   updateProfile: (payload: { name: string; email: string }) =>
-    apiClient.put<{ admin: AdminUser }>('/auth/profile', payload).then((r) => r.data),
+    apiClient.put<{ admin: AdminUser; token?: string }>('/auth/profile', payload).then((r) => r.data),
   changePassword: (payload: { currentPassword: string; newPassword: string }) =>
-    apiClient.put<{ message: string }>('/auth/change-password', payload).then((r) => r.data),
+    apiClient
+      .put<{ message: string; token?: string; admin?: AdminUser }>('/auth/change-password', payload)
+      .then((r) => r.data),
 };

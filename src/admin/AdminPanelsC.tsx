@@ -477,7 +477,7 @@ function EmailDeliveryCard({ defaultEmail }: { defaultEmail: string }) {
           required
           value={recipient}
           onChange={(e) => setRecipient(e.target.value)}
-          placeholder="info@webzmedia.co.in"
+          placeholder="recipient@yourdomain.com"
           className="flex-1 px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
         />
         <button
@@ -562,6 +562,14 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    setMessage('');
+    setError('');
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+  }, [mode]);
+
+  useEffect(() => {
     if (admin) {
       setName(admin.name);
       setEmail(admin.email);
@@ -575,7 +583,7 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
     setError('');
     try {
       const res = await api.updateProfile({ name, email });
-      updateLocalAdmin(res.admin);
+      updateLocalAdmin(res.admin, res.token);
       setMessage('Admin profile updated.');
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -588,8 +596,8 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
     e.preventDefault();
     setMessage('');
     setError('');
-    if (newPassword.length < 8) {
-      setError('New password must be at least 8 characters long.');
+    if (newPassword.trim().length < 8) {
+      setError('New password must be at least 8 non-space characters long.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -599,11 +607,17 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
     setSaving(true);
     try {
       const res = await api.changePassword({ currentPassword, newPassword });
+      if (res.admin) {
+        updateLocalAdmin(res.admin, res.token);
+      }
       setMessage(res.message);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err) {
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
       setError(extractErrorMessage(err));
     } finally {
       setSaving(false);
@@ -657,6 +671,7 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
         <input
           type="password"
           required
+          autoComplete="current-password"
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
           className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
@@ -667,6 +682,7 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
         <input
           type="password"
           required
+          autoComplete="new-password"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
           className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
@@ -677,6 +693,7 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
         <input
           type="password"
           required
+          autoComplete="new-password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
           className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"

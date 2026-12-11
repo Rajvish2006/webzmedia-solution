@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { AuthenticatedRequest } from '../middleware/auth.js';
+import { AuthenticatedRequest, isVerifiedAdminRequest } from '../middleware/auth.js';
 import { db } from '../services/dataStore.js';
 import { storeUploadedImage } from '../services/mediaService.js';
 import {
@@ -39,14 +39,14 @@ export async function getDashboardStats(_req: Request, res: Response): Promise<v
 
 // ---------------- Services ----------------
 export async function listServices(req: AuthenticatedRequest, res: Response): Promise<void> {
-  const includeInactive = req.query.all === 'true' && Boolean(req.headers.authorization);
+  const includeInactive = req.query.all === 'true' && (await isVerifiedAdminRequest(req));
   const items = await db.listServices(includeInactive);
   res.json(items);
 }
 
 export async function getServiceBySlug(req: Request, res: Response): Promise<void> {
   const item = await db.findServiceBySlug(String(req.params.slug));
-  if (!item) {
+  if (!item || (item.status !== 'active' && !(await isVerifiedAdminRequest(req)))) {
     res.status(404).json({ message: 'Service not found.' });
     return;
   }
@@ -146,7 +146,7 @@ export async function deleteService(req: Request, res: Response): Promise<void> 
 
 // ---------------- Pricing ----------------
 export async function listPricing(req: Request, res: Response): Promise<void> {
-  const includeInactive = req.query.all === 'true' && Boolean(req.headers.authorization);
+  const includeInactive = req.query.all === 'true' && (await isVerifiedAdminRequest(req));
   const items = await db.listPricing(includeInactive);
   res.json(items);
 }
@@ -221,14 +221,14 @@ export async function deletePricing(req: Request, res: Response): Promise<void> 
 
 // ---------------- Blogs ----------------
 export async function listBlogs(req: Request, res: Response): Promise<void> {
-  const includeDrafts = req.query.all === 'true' && Boolean(req.headers.authorization);
+  const includeDrafts = req.query.all === 'true' && (await isVerifiedAdminRequest(req));
   const items = await db.listBlogs(includeDrafts);
   res.json(items);
 }
 
 export async function getBlogBySlug(req: Request, res: Response): Promise<void> {
   const item = await db.findBlogBySlug(String(req.params.slug));
-  if (!item) {
+  if (!item || (item.status !== 'published' && !(await isVerifiedAdminRequest(req)))) {
     res.status(404).json({ message: 'Blog article not found.' });
     return;
   }
@@ -327,14 +327,14 @@ export async function deleteBlog(req: Request, res: Response): Promise<void> {
 
 // ---------------- Portfolio ----------------
 export async function listPortfolio(req: Request, res: Response): Promise<void> {
-  const includeInactive = req.query.all === 'true' && Boolean(req.headers.authorization);
+  const includeInactive = req.query.all === 'true' && (await isVerifiedAdminRequest(req));
   const items = await db.listPortfolio(includeInactive);
   res.json(items);
 }
 
 export async function getPortfolioBySlug(req: Request, res: Response): Promise<void> {
   const item = await db.findPortfolioBySlug(String(req.params.slug));
-  if (!item) {
+  if (!item || (item.status !== 'active' && !(await isVerifiedAdminRequest(req)))) {
     res.status(404).json({ message: 'Portfolio project not found.' });
     return;
   }
@@ -431,7 +431,7 @@ export async function deletePortfolio(req: Request, res: Response): Promise<void
 
 // ---------------- Testimonials ----------------
 export async function listTestimonials(req: Request, res: Response): Promise<void> {
-  const includeInactive = req.query.all === 'true' && Boolean(req.headers.authorization);
+  const includeInactive = req.query.all === 'true' && (await isVerifiedAdminRequest(req));
   const items = await db.listTestimonials(includeInactive);
   res.json(items);
 }

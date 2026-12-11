@@ -17,11 +17,19 @@ export function resolveBaseUrl(req: Request): string {
       ? forwardedProto.split(',')[0].trim()
       : req.protocol || 'https';
   const forwardedHost = req.headers['x-forwarded-host'];
+  let fallbackHost = 'webzmedia.co.in';
+  if (env.vercelProductionUrl || env.vercelUrl) {
+    try {
+      fallbackHost = new URL(env.vercelProductionUrl || env.vercelUrl).host;
+    } catch {
+      // keep default domain
+    }
+  }
   const host = Array.isArray(forwardedHost)
     ? forwardedHost[0]
     : typeof forwardedHost === 'string'
       ? forwardedHost.split(',')[0].trim()
-      : req.get('host') || 'localhost:3000';
+      : req.get('host') || fallbackHost;
   return `${proto}://${host}`;
 }
 

@@ -51,7 +51,7 @@ import {
   submitEnquiry,
   updateEnquiry,
 } from '../controllers/enquiryController.js';
-import { authLimiter, enquiryLimiter, requireAdminAuth } from '../middleware/auth.js';
+import { asyncHandler, authLimiter, enquiryLimiter, requireAdminAuth } from '../middleware/auth.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -71,69 +71,74 @@ export function createApiRouter(dbMode: 'mongodb' | 'local-store'): Router {
   });
 
   // Single Cloud Admin Authentication
-  router.get('/auth/status', getAuthStatus);
-  router.post('/auth/activate-cloud-admin', authLimiter, activateCloudAdmin);
-  router.post('/auth/login', authLimiter, loginAdmin);
-  router.post('/auth/logout', logoutAdmin);
-  router.post('/auth/forgot-password', authLimiter, forgotPassword);
-  router.post('/auth/reset-password', authLimiter, resetPassword);
-  router.get('/auth/me', requireAdminAuth, getCurrentAdmin);
-  router.put('/auth/profile', requireAdminAuth, updateAdminProfile);
-  router.put('/auth/change-password', requireAdminAuth, changeAdminPassword);
+  router.get('/auth/status', asyncHandler(getAuthStatus));
+  router.post('/auth/activate-cloud-admin', authLimiter, asyncHandler(activateCloudAdmin));
+  router.post('/auth/login', authLimiter, asyncHandler(loginAdmin));
+  router.post('/auth/logout', asyncHandler(logoutAdmin));
+  router.post('/auth/forgot-password', authLimiter, asyncHandler(forgotPassword));
+  router.post('/auth/reset-password', authLimiter, asyncHandler(resetPassword));
+  router.get('/auth/me', requireAdminAuth, asyncHandler(getCurrentAdmin));
+  router.put('/auth/profile', requireAdminAuth, asyncHandler(updateAdminProfile));
+  router.put('/auth/change-password', requireAdminAuth, authLimiter, asyncHandler(changeAdminPassword));
 
   // Dashboard Stats
-  router.get('/dashboard/stats', requireAdminAuth, getDashboardStats);
+  router.get('/dashboard/stats', requireAdminAuth, asyncHandler(getDashboardStats));
 
   // Services
-  router.get('/services', listServices);
-  router.get('/services/:slug', getServiceBySlug);
-  router.post('/services', requireAdminAuth, createService);
-  router.put('/services/:id', requireAdminAuth, updateService);
-  router.delete('/services/:id', requireAdminAuth, deleteService);
+  router.get('/services', asyncHandler(listServices));
+  router.get('/services/:slug', asyncHandler(getServiceBySlug));
+  router.post('/services', requireAdminAuth, asyncHandler(createService));
+  router.put('/services/:id', requireAdminAuth, asyncHandler(updateService));
+  router.delete('/services/:id', requireAdminAuth, asyncHandler(deleteService));
 
   // Pricing
-  router.get('/pricing', listPricing);
-  router.post('/pricing', requireAdminAuth, createPricing);
-  router.put('/pricing/:id', requireAdminAuth, updatePricing);
-  router.delete('/pricing/:id', requireAdminAuth, deletePricing);
+  router.get('/pricing', asyncHandler(listPricing));
+  router.post('/pricing', requireAdminAuth, asyncHandler(createPricing));
+  router.put('/pricing/:id', requireAdminAuth, asyncHandler(updatePricing));
+  router.delete('/pricing/:id', requireAdminAuth, asyncHandler(deletePricing));
 
   // Enquiries & Outbound Email Services
   router.get('/enquiries/captcha', getCaptcha);
-  router.post('/enquiries', enquiryLimiter, submitEnquiry);
-  router.get('/enquiries', requireAdminAuth, listEnquiries);
-  router.get('/enquiries/:id', requireAdminAuth, getEnquiryById);
-  router.put('/enquiries/:id', requireAdminAuth, updateEnquiry);
-  router.post('/enquiries/:id/reply', requireAdminAuth, replyToEnquiry);
-  router.delete('/enquiries/:id', requireAdminAuth, deleteEnquiry);
-  router.get('/email/status', requireAdminAuth, getEmailStatus);
-  router.post('/email/test', requireAdminAuth, dispatchTestEmail);
+  router.post('/enquiries', enquiryLimiter, asyncHandler(submitEnquiry));
+  router.get('/enquiries', requireAdminAuth, asyncHandler(listEnquiries));
+  router.get('/enquiries/:id', requireAdminAuth, asyncHandler(getEnquiryById));
+  router.put('/enquiries/:id', requireAdminAuth, asyncHandler(updateEnquiry));
+  router.post('/enquiries/:id/reply', requireAdminAuth, asyncHandler(replyToEnquiry));
+  router.delete('/enquiries/:id', requireAdminAuth, asyncHandler(deleteEnquiry));
+  router.get('/email/status', requireAdminAuth, asyncHandler(getEmailStatus));
+  router.post('/email/test', requireAdminAuth, asyncHandler(dispatchTestEmail));
 
   // Blogs
-  router.get('/blogs', listBlogs);
-  router.get('/blogs/:slug', getBlogBySlug);
-  router.post('/blogs', requireAdminAuth, createBlog);
-  router.put('/blogs/:id', requireAdminAuth, updateBlog);
-  router.delete('/blogs/:id', requireAdminAuth, deleteBlog);
+  router.get('/blogs', asyncHandler(listBlogs));
+  router.get('/blogs/:slug', asyncHandler(getBlogBySlug));
+  router.post('/blogs', requireAdminAuth, asyncHandler(createBlog));
+  router.put('/blogs/:id', requireAdminAuth, asyncHandler(updateBlog));
+  router.delete('/blogs/:id', requireAdminAuth, asyncHandler(deleteBlog));
 
   // Portfolio
-  router.get('/portfolio', listPortfolio);
-  router.get('/portfolio/:slug', getPortfolioBySlug);
-  router.post('/portfolio', requireAdminAuth, createPortfolio);
-  router.put('/portfolio/:id', requireAdminAuth, updatePortfolio);
-  router.delete('/portfolio/:id', requireAdminAuth, deletePortfolio);
+  router.get('/portfolio', asyncHandler(listPortfolio));
+  router.get('/portfolio/:slug', asyncHandler(getPortfolioBySlug));
+  router.post('/portfolio', requireAdminAuth, asyncHandler(createPortfolio));
+  router.put('/portfolio/:id', requireAdminAuth, asyncHandler(updatePortfolio));
+  router.delete('/portfolio/:id', requireAdminAuth, asyncHandler(deletePortfolio));
 
   // Testimonials
-  router.get('/testimonials', listTestimonials);
-  router.post('/testimonials', requireAdminAuth, createTestimonial);
-  router.put('/testimonials/:id', requireAdminAuth, updateTestimonial);
-  router.delete('/testimonials/:id', requireAdminAuth, deleteTestimonial);
+  router.get('/testimonials', asyncHandler(listTestimonials));
+  router.post('/testimonials', requireAdminAuth, asyncHandler(createTestimonial));
+  router.put('/testimonials/:id', requireAdminAuth, asyncHandler(updateTestimonial));
+  router.delete('/testimonials/:id', requireAdminAuth, asyncHandler(deleteTestimonial));
 
   // Website Settings
-  router.get('/settings', getSettings);
-  router.put('/settings', requireAdminAuth, updateSettings);
+  router.get('/settings', asyncHandler(getSettings));
+  router.put('/settings', requireAdminAuth, asyncHandler(updateSettings));
 
   // Media Uploads
-  router.post('/upload', requireAdminAuth, upload.single('image'), uploadImage);
+  router.post('/upload', requireAdminAuth, upload.single('image'), asyncHandler(uploadImage));
+
+  // Structured JSON 404 for unmatched /api/* routes
+  router.use((_req, res) => {
+    res.status(404).json({ message: 'API endpoint not found.' });
+  });
 
   return router;
 }

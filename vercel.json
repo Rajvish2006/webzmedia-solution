@@ -3,7 +3,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/**/*.ts": {
+    "api/index.ts": {
       "includeFiles": "{dist/index.html,api/_index.html}"
     }
   },
@@ -21,7 +21,11 @@
       "destination": "/api?__vercel_path=/uploads/$1"
     },
     {
-      "source": "/((?!api/|assets/|src/assets/|uploads/|favicon\\.svg|robots\\.txt|sitemap\\.xml).*)",
+      "source": "/api/(.*)",
+      "destination": "/api?__vercel_path=/api/$1"
+    },
+    {
+      "source": "/((?!api(?:/|$)|assets/|src/assets/|uploads/|favicon\\.svg|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/api?__vercel_path=/api/ssr&__path=/$1"
     }
   ]

@@ -22,25 +22,12 @@ export async function createApp(): Promise<{ app: Express; dbMode: 'mongodb' | '
     })
   );
 
-  const allowedOrigins = new Set(
-    [
-      env.appUrl,
-      env.frontendUrl,
-      env.vercelUrl,
-      'http://localhost:3000',
-      'http://127.0.0.1:3000',
-    ].filter(Boolean)
-  );
+  const allowedOrigins = new Set(env.allowedOrigins);
 
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (
-          !origin ||
-          allowedOrigins.has(origin) ||
-          env.nodeEnv !== 'production' ||
-          /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)
-        ) {
+        if (!origin || allowedOrigins.has(origin) || env.nodeEnv !== 'production') {
           callback(null, true);
         } else {
           callback(new Error('CORS policy blocked this origin.'));
@@ -50,6 +37,13 @@ export async function createApp(): Promise<{ app: Express; dbMode: 'mongodb' | '
     })
   );
 
+  app.use((req, _res, next) => {
+    const reqAny = req as Request & { _body?: boolean };
+    if (req.body && typeof req.body === 'object' && !reqAny._body) {
+      reqAny._body = true;
+    }
+    next();
+  });
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true, limit: '2mb' }));
   app.use(sanitizeBodyMiddleware);
@@ -93,8 +87,17 @@ export async function createApp(): Promise<{ app: Express; dbMode: 'mongodb' | '
 }
 
 export function attachErrorHandler(app: Express): void {
-  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-    console.error('[Server Error]:', err.message);
-    res.status(500).json({ message: 'An unexpected server error occurred.' });
+  app.use((err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
+    const isDbError =
+      err.name === 'MongooseServerSelectionError' ||
+      err.name === 'MongoNetworkError' ||
+      /mongodb|topology|buffering timed out/i.test(err.message || '');
+    console.error('[Server Error]:', err.name || 'Error');
+    if (isDbError) {
+      res.status(503).json({ message: 'Database connection unavailable. Please try again shortly.' });
+      return;
+    }
+    const status = typeof err.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
+    res.status(status).json({ message: status === 500 ? 'An unexpected server error occurred.' : err.message });
   });
 }

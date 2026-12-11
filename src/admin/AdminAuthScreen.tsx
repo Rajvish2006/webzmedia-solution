@@ -1,23 +1,46 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Cloud, Lock } from 'lucide-react';
+import { ArrowLeft, Lock, ShieldCheck } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import { api, extractErrorMessage } from '../services/api';
 
 export function AdminAuthScreen() {
-  const { adminConfigured, databaseMode, login, activateCloudAdmin } = useAuth();
+  const { adminConfigured, sessionNotice, login, activateCloudAdmin } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const resetToken = searchParams.get('resetToken') || '';
+  const queryResetToken = searchParams.get('resetToken') || '';
 
-  const [mode, setMode] = useState<'login' | 'forgot' | 'reset'>(resetToken ? 'reset' : 'login');
+  const [resetToken, setResetToken] = useState(queryResetToken);
+  const [mode, setMode] = useState<'login' | 'forgot' | 'reset'>(queryResetToken ? 'reset' : 'login');
   const [showActivate, setShowActivate] = useState(false);
-  const [name, setName] = useState('Webz Administrator');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+
+  // Capture reset token into state and scrub it from browser URL/history immediately
+  useEffect(() => {
+    if (queryResetToken) {
+      setResetToken(queryResetToken);
+      setMode('reset');
+      setPassword('');
+      setError('');
+      setSearchParams({}, { replace: true });
+    }
+  }, [queryResetToken, setSearchParams]);
+
+  const switchMode = (nextMode: 'login' | 'forgot' | 'reset', nextActivate = false) => {
+    setMode(nextMode);
+    setShowActivate(nextActivate);
+    setPassword('');
+    setError('');
+    setInfo('');
+    if (nextMode === 'login' && !nextActivate) {
+      setName('');
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,7 +49,10 @@ export function AdminAuthScreen() {
     setBusy(true);
     try {
       await login(email.trim(), password);
+      setEmail('');
+      setPassword('');
     } catch (err) {
+      setPassword('');
       setError(extractErrorMessage(err));
     } finally {
       setBusy(false);
@@ -37,14 +63,18 @@ export function AdminAuthScreen() {
     e.preventDefault();
     setError('');
     setInfo('');
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters long.');
+    if (password.trim().length < 8) {
+      setError('Password must be at least 8 non-space characters long.');
       return;
     }
     setBusy(true);
     try {
-      await activateCloudAdmin(name.trim() || 'Webz Administrator', email.trim(), password);
+      await activateCloudAdmin(name.trim() || 'Administrator', email.trim(), password);
+      setName('');
+      setEmail('');
+      setPassword('');
     } catch (err) {
+      setPassword('');
       setError(extractErrorMessage(err));
     } finally {
       setBusy(false);
@@ -58,6 +88,7 @@ export function AdminAuthScreen() {
     setBusy(true);
     try {
       const res = await api.forgotPassword(email.trim());
+      setEmail('');
       setInfo(res.message);
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -70,18 +101,24 @@ export function AdminAuthScreen() {
     e.preventDefault();
     setError('');
     setInfo('');
-    if (password.length < 8) {
-      setError('New password must be at least 8 characters.');
+    if (!resetToken) {
+      setError('Reset link is missing or expired. Please request a new password reset.');
+      return;
+    }
+    if (password.trim().length < 8) {
+      setError('New password must be at least 8 non-space characters.');
       return;
     }
     setBusy(true);
     try {
       const res = await api.resetPassword({ token: resetToken, newPassword: password });
-      setInfo(res.message);
-      setSearchParams({});
-      setMode('login');
+      setResetToken('');
       setPassword('');
+      setEmail('');
+      setMode('login');
+      setInfo(res.message);
     } catch (err) {
+      setPassword('');
       setError(extractErrorMessage(err));
     } finally {
       setBusy(false);
@@ -116,22 +153,22 @@ export function AdminAuthScreen() {
               </div>
             </div>
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2F5E46]">
-              <Cloud className="w-3.5 h-3.5 text-[#16A34A]" />
-              <span>{databaseMode === 'mongodb' ? 'MongoDB Cloud' : 'Cloud Store'}</span>
+              <ShieldCheck className="w-3.5 h-3.5 text-[#16A34A]" />
+              <span>Protected</span>
             </span>
           </div>
 
           <p className="text-xs text-[#47765E] mb-6">
             {mode === 'forgot'
-              ? 'Enter your cloud administrator email to receive a 15-minute password reset link.'
+              ? 'Enter your administrator email to receive a 15-minute password reset link.'
               : mode === 'reset'
-                ? 'Enter your new cloud administrator password below.'
-                : 'Sign in with your single cloud administrator account to manage services, pricing, blog posts, and enquiries.'}
+                ? 'Enter your new administrator password below.'
+                : 'Sign in with your administrator account to manage services, pricing, blog posts, and enquiries.'}
           </p>
 
-          {error && (
+          {(error || (!info && sessionNotice)) && (
             <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
-              {error}
+              {error || sessionNotice}
             </div>
           )}
           {info && (
@@ -141,15 +178,16 @@ export function AdminAuthScreen() {
           )}
 
           {mode === 'forgot' ? (
-            <form onSubmit={handleForgot} className="space-y-4">
+            <form onSubmit={handleForgot} autoComplete="off" className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[#143B28] mb-1">Admin Email</label>
                 <input
                   type="email"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="webzmedia@gmail.com"
+                  placeholder="admin@yourdomain.com"
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
                 />
               </div>
@@ -163,8 +201,8 @@ export function AdminAuthScreen() {
               <button
                 type="button"
                 onClick={() => {
-                  setError('');
-                  setMode('login');
+                  setEmail('');
+                  switchMode('login');
                 }}
                 className="w-full text-xs font-medium text-[#16A34A] hover:underline cursor-pointer"
               >
@@ -172,12 +210,13 @@ export function AdminAuthScreen() {
               </button>
             </form>
           ) : mode === 'reset' ? (
-            <form onSubmit={handleReset} className="space-y-4">
+            <form onSubmit={handleReset} autoComplete="off" className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[#143B28] mb-1">New Password (8+ chars)</label>
                 <input
                   type="password"
                   required
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
@@ -190,16 +229,28 @@ export function AdminAuthScreen() {
               >
                 {busy ? 'Updating...' : 'Reset Password'}
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setResetToken('');
+                  switchMode('login');
+                }}
+                className="w-full text-xs font-medium text-[#16A34A] hover:underline cursor-pointer"
+              >
+                Return to Sign In
+              </button>
             </form>
           ) : showActivate && !adminConfigured ? (
-            <form onSubmit={handleActivate} className="space-y-4">
+            <form onSubmit={handleActivate} autoComplete="off" className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[#143B28] mb-1">Admin Name</label>
                 <input
                   type="text"
                   required
+                  autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
+                  placeholder="Administrator Name"
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
                 />
               </div>
@@ -208,9 +259,10 @@ export function AdminAuthScreen() {
                 <input
                   type="email"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="webzmedia@gmail.com"
+                  placeholder="admin@yourdomain.com"
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
                 />
               </div>
@@ -219,6 +271,7 @@ export function AdminAuthScreen() {
                 <input
                   type="password"
                   required
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
@@ -233,10 +286,7 @@ export function AdminAuthScreen() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setError('');
-                  setShowActivate(false);
-                }}
+                onClick={() => switchMode('login', false)}
                 className="w-full text-xs font-medium text-[#16A34A] hover:underline cursor-pointer"
               >
                 Back to Sign In
@@ -250,9 +300,10 @@ export function AdminAuthScreen() {
                   <input
                     type="email"
                     required
+                    autoComplete="username"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="webzmedia@gmail.com"
+                    placeholder="admin@yourdomain.com"
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
                   />
                 </div>
@@ -261,10 +312,7 @@ export function AdminAuthScreen() {
                     <label className="block text-xs font-semibold text-[#143B28]">Password</label>
                     <button
                       type="button"
-                      onClick={() => {
-                        setError('');
-                        setMode('forgot');
-                      }}
+                      onClick={() => switchMode('forgot')}
                       className="text-xs font-medium text-[#16A34A] hover:underline cursor-pointer"
                     >
                       Forgot password?
@@ -273,6 +321,7 @@ export function AdminAuthScreen() {
                   <input
                     type="password"
                     required
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
@@ -291,10 +340,7 @@ export function AdminAuthScreen() {
                 <div className="pt-3 border-t border-emerald-200 text-center">
                   <button
                     type="button"
-                    onClick={() => {
-                      setError('');
-                      setShowActivate(true);
-                    }}
+                    onClick={() => switchMode('login', true)}
                     className="text-xs font-medium text-[#15803D] hover:underline cursor-pointer"
                   >
                     First-time cloud admin? Set credentials in MongoDB

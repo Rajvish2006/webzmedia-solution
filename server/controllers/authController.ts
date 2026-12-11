@@ -2,50 +2,96 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import mongoose from 'mongoose';
-import { env } from '../config/env.js';
-import { AuthenticatedRequest } from '../middleware/auth.js';
+import { env, JWT_AUDIENCE, JWT_ISSUER } from '../config/env.js';
+import {
+  AuthenticatedRequest,
+  isSameOriginMutationAllowed,
+  parseCookieValue,
+  SESSION_COOKIE_NAME,
+  setNoStoreHeaders,
+  verifyAdminSessionFromRequest,
+} from '../middleware/auth.js';
 import { db } from '../services/dataStore.js';
 import { sendPasswordResetEmail } from '../services/emailService.js';
+import { resolveBaseUrl } from '../services/seoRenderer.js';
 import { isValidEmail, sanitizeString } from '../validators/input.js';
 
-function timingSafeEquals(a: string, b: string): boolean {
-  const hashA = crypto.createHash('sha256').update(a).digest();
-  const hashB = crypto.createHash('sha256').update(b).digest();
-  return crypto.timingSafeEqual(hashA, hashB);
+function isHttpsRequest(req: Request): boolean {
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  return req.secure || forwardedProto === 'https';
 }
 
-function issueToken(admin: { id: string; email: string; name: string; role: string }): string {
+function appendSessionCookie(req: Request, res: Response, token: string, maxAgeSeconds: number): void {
+  const secure = isHttpsRequest(req);
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/api',
+    'HttpOnly',
+    `Max-Age=${maxAgeSeconds}`,
+    secure ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (secure) {
+    parts.push('Secure', 'Partitioned');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearSessionCookie(req: Request, res: Response): void {
+  const secure = isHttpsRequest(req);
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/api',
+    'HttpOnly',
+    'Max-Age=0',
+    'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+    secure ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (secure) {
+    parts.push('Secure', 'Partitioned');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function issueToken(admin: { id: string; email: string; name: string; role: string; tokenVersion?: number }): string {
+  if (!env.jwtSecret) {
+    throw new Error('JWT signing secret is not configured.');
+  }
   return jwt.sign(
     {
       sub: admin.id,
       email: admin.email,
       name: admin.name,
       role: admin.role,
+      ver: admin.tokenVersion ?? 0,
     },
     env.jwtSecret,
-    { expiresIn: '8h' }
+    {
+      algorithm: 'HS256',
+      expiresIn: '8h',
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+    }
   );
 }
 
 export async function getAuthStatus(_req: Request, res: Response): Promise<void> {
+  setNoStoreHeaders(res);
   const adminCount = await db.countAdmins();
-  const hasEnvAdmin = Boolean(env.adminEmail && env.adminBootstrapPassword);
   res.json({
-    adminConfigured: adminCount > 0 || hasEnvAdmin,
+    adminConfigured: adminCount > 0,
     cloudAdminExists: adminCount > 0,
-    databaseMode: mongoose.connection.readyState === 1 ? 'mongodb' : 'local-store',
   });
 }
 
 export async function activateCloudAdmin(req: Request, res: Response): Promise<void> {
+  setNoStoreHeaders(res);
   const adminCount = await db.countAdmins();
   if (adminCount > 0) {
     res.status(403).json({ message: 'Single cloud admin is already registered. Please sign in.' });
     return;
   }
 
-  const name = sanitizeString(req.body.name, 80) || 'Webz Administrator';
+  const name = sanitizeString(req.body.name, 80) || 'Administrator';
   const email = sanitizeString(req.body.email, 120).toLowerCase();
   const password = typeof req.body.password === 'string' ? req.body.password : '';
 
@@ -53,8 +99,8 @@ export async function activateCloudAdmin(req: Request, res: Response): Promise<v
     res.status(400).json({ message: 'Please enter a valid admin email address.' });
     return;
   }
-  if (password.length < 8) {
-    res.status(400).json({ message: 'Password must be at least 8 characters long.' });
+  if (password.trim().length < 8) {
+    res.status(400).json({ message: 'Password must be at least 8 non-space characters long.' });
     return;
   }
 
@@ -65,11 +111,13 @@ export async function activateCloudAdmin(req: Request, res: Response): Promise<v
       email,
       password: passwordHash,
       role: 'super_admin',
+      seededTag: 'webzmedia-seed-v1',
       resetTokenHash: null,
       resetTokenExpiresAt: null,
     });
 
     const token = issueToken(created);
+    appendSessionCookie(req, res, token, 8 * 60 * 60);
     res.status(201).json({
       token,
       admin: {
@@ -85,6 +133,7 @@ export async function activateCloudAdmin(req: Request, res: Response): Promise<v
 }
 
 export async function loginAdmin(req: Request, res: Response): Promise<void> {
+  setNoStoreHeaders(res);
   const email = sanitizeString(req.body.email, 120).toLowerCase();
   const password = typeof req.body.password === 'string' ? req.body.password : '';
 
@@ -93,69 +142,61 @@ export async function loginAdmin(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  // Primary path: authenticate against the single cloud admin stored in MongoDB / store
   const primaryAdmin = await db.findPrimaryAdmin();
-  if (primaryAdmin) {
-    if (primaryAdmin.email.toLowerCase() !== email) {
-      res.status(401).json({ message: 'Invalid email or password.' });
-      return;
-    }
-
-    const isMatch = await bcrypt.compare(password, primaryAdmin.password);
-    if (!isMatch) {
-      res.status(401).json({ message: 'Invalid email or password.' });
-      return;
-    }
-
-    const token = issueToken(primaryAdmin);
-    res.json({
-      token,
-      admin: {
-        id: primaryAdmin.id,
-        name: primaryAdmin.name,
-        email: primaryAdmin.email,
-        role: primaryAdmin.role,
-      },
+  if (!primaryAdmin) {
+    res.status(404).json({
+      message: 'No cloud admin account exists yet. Activate your single MongoDB admin below.',
     });
     return;
   }
 
-  // Fallback path if database has 0 admins yet and optional env credentials exist
-  if (env.adminEmail && env.adminBootstrapPassword) {
-    if (email !== env.adminEmail || !timingSafeEquals(password, env.adminBootstrapPassword)) {
-      res.status(401).json({ message: 'Invalid email or password.' });
-      return;
-    }
-
-    const passwordHash = await bcrypt.hash(password, 12);
-    const created = await db.createAdmin({
-      name: 'Webz Administrator',
-      email,
-      password: passwordHash,
-      role: 'super_admin',
-      resetTokenHash: null,
-      resetTokenExpiresAt: null,
-    });
-
-    const token = issueToken(created);
-    res.json({
-      token,
-      admin: {
-        id: created.id,
-        name: created.name,
-        email: created.email,
-        role: created.role,
-      },
-    });
+  if (primaryAdmin.email.toLowerCase() !== email) {
+    res.status(401).json({ message: 'Invalid email or password.' });
     return;
   }
 
-  res.status(404).json({
-    message: 'No cloud admin account exists yet. Activate your single MongoDB admin below.',
+  const isMatch = await bcrypt.compare(password, primaryAdmin.password);
+  if (!isMatch) {
+    res.status(401).json({ message: 'Invalid email or password.' });
+    return;
+  }
+
+  if (primaryAdmin.role !== 'admin' && primaryAdmin.role !== 'super_admin') {
+    res.status(403).json({ message: 'Administrator access required.' });
+    return;
+  }
+
+  const token = issueToken(primaryAdmin);
+  appendSessionCookie(req, res, token, 8 * 60 * 60);
+  res.json({
+    token,
+    admin: {
+      id: primaryAdmin.id,
+      name: primaryAdmin.name,
+      email: primaryAdmin.email,
+      role: primaryAdmin.role,
+    },
   });
 }
 
-export async function logoutAdmin(_req: Request, res: Response): Promise<void> {
+export async function logoutAdmin(req: Request, res: Response): Promise<void> {
+  setNoStoreHeaders(res);
+  const hasBearer = Boolean(req.headers.authorization?.startsWith('Bearer '));
+  const hasSessionCookie = Boolean(parseCookieValue(req.headers.cookie, SESSION_COOKIE_NAME));
+  if (!hasBearer && hasSessionCookie && !isSameOriginMutationAllowed(req)) {
+    res.status(403).json({ message: 'CSRF validation failed for cookie-authenticated logout.' });
+    return;
+  }
+
+  const session = await verifyAdminSessionFromRequest(req);
+  if (session.ok && session.admin) {
+    const admin = await db.findAdminById(session.admin.id);
+    if (admin) {
+      await db.updateAdmin(admin.id, { tokenVersion: (admin.tokenVersion ?? 0) + 1 });
+    }
+  }
+
+  clearSessionCookie(req, res);
   res.json({ message: 'Signed out successfully.' });
 }
 
@@ -187,7 +228,11 @@ export async function updateAdminProfile(req: AuthenticatedRequest, res: Respons
     return;
   }
 
+  const refreshedToken = issueToken(updated);
+  appendSessionCookie(req, res, refreshedToken, 8 * 60 * 60);
+
   res.json({
+    token: refreshedToken,
     admin: {
       id: updated.id,
       name: updated.name,
@@ -198,6 +243,7 @@ export async function updateAdminProfile(req: AuthenticatedRequest, res: Respons
 }
 
 export async function changeAdminPassword(req: AuthenticatedRequest, res: Response): Promise<void> {
+  setNoStoreHeaders(res);
   if (!req.admin) {
     res.status(401).json({ message: 'Not authenticated.' });
     return;
@@ -206,8 +252,8 @@ export async function changeAdminPassword(req: AuthenticatedRequest, res: Respon
   const currentPassword = typeof req.body.currentPassword === 'string' ? req.body.currentPassword : '';
   const newPassword = typeof req.body.newPassword === 'string' ? req.body.newPassword : '';
 
-  if (newPassword.length < 8) {
-    res.status(400).json({ message: 'New password must be at least 8 characters long.' });
+  if (newPassword.trim().length < 8) {
+    res.status(400).json({ message: 'New password must be at least 8 non-space characters long.' });
     return;
   }
 
@@ -224,11 +270,30 @@ export async function changeAdminPassword(req: AuthenticatedRequest, res: Respon
   }
 
   const newHash = await bcrypt.hash(newPassword, 12);
-  await db.updateAdmin(admin.id, { password: newHash });
-  res.json({ message: 'Password updated in MongoDB successfully.' });
+  const updated = await db.updateAdmin(admin.id, {
+    password: newHash,
+    tokenVersion: (admin.tokenVersion ?? 0) + 1,
+  });
+  const refreshedToken = updated ? issueToken(updated) : undefined;
+  if (refreshedToken) {
+    appendSessionCookie(req, res, refreshedToken, 8 * 60 * 60);
+  }
+  res.json({
+    message: 'Password updated in MongoDB successfully.',
+    token: refreshedToken,
+    admin: updated
+      ? {
+          id: updated.id,
+          name: updated.name,
+          email: updated.email,
+          role: updated.role,
+        }
+      : undefined,
+  });
 }
 
 export async function forgotPassword(req: Request, res: Response): Promise<void> {
+  setNoStoreHeaders(res);
   const email = sanitizeString(req.body.email, 120).toLowerCase();
   if (!isValidEmail(email)) {
     res.status(400).json({ message: 'Please provide a valid email address.' });
@@ -247,7 +312,7 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
     });
 
     const settings = await db.getSettings();
-    const baseUrl = env.frontendUrl || env.appUrl;
+    const baseUrl = env.frontendUrl || env.appUrl || resolveBaseUrl(req);
     const resetUrl = `${baseUrl.replace(/\/$/, '')}/admin?resetToken=${rawToken}`;
     await sendPasswordResetEmail(admin.email, resetUrl, settings.companyName);
   }
@@ -259,11 +324,12 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
 }
 
 export async function resetPassword(req: Request, res: Response): Promise<void> {
+  setNoStoreHeaders(res);
   const token = typeof req.body.token === 'string' ? req.body.token.trim() : '';
   const newPassword = typeof req.body.newPassword === 'string' ? req.body.newPassword : '';
 
-  if (!token || newPassword.length < 8) {
-    res.status(400).json({ message: 'Valid reset token and password (8+ characters) are required.' });
+  if (!token || newPassword.trim().length < 8) {
+    res.status(400).json({ message: 'Valid reset token and password (8+ non-space characters) are required.' });
     return;
   }
 
@@ -278,6 +344,7 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
   const passwordHash = await bcrypt.hash(newPassword, 12);
   await db.updateAdmin(admin.id, {
     password: passwordHash,
+    tokenVersion: (admin.tokenVersion ?? 0) + 1,
     resetTokenHash: null,
     resetTokenExpiresAt: null,
   });
