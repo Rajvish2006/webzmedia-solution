@@ -67,6 +67,10 @@ export function AdminAuthScreen() {
       setError('Password must be at least 8 non-space characters long.');
       return;
     }
+    if (new TextEncoder().encode(password).length > 72) {
+      setError('Password must be 72 bytes or fewer.');
+      return;
+    }
     setBusy(true);
     try {
       await activateCloudAdmin(name.trim() || 'Administrator', email.trim(), password);
@@ -107,6 +111,10 @@ export function AdminAuthScreen() {
     }
     if (password.trim().length < 8) {
       setError('New password must be at least 8 non-space characters.');
+      return;
+    }
+    if (new TextEncoder().encode(password).length > 72) {
+      setError('New password must be 72 bytes or fewer.');
       return;
     }
     setBusy(true);
@@ -180,8 +188,11 @@ export function AdminAuthScreen() {
           {mode === 'forgot' ? (
             <form onSubmit={handleForgot} autoComplete="off" className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#143B28] mb-1">Admin Email</label>
+                <label htmlFor="admin-forgot-email" className="block text-xs font-semibold text-[#143B28] mb-1">
+                  Admin Email
+                </label>
                 <input
+                  id="admin-forgot-email"
                   type="email"
                   required
                   autoComplete="email"
@@ -212,10 +223,15 @@ export function AdminAuthScreen() {
           ) : mode === 'reset' ? (
             <form onSubmit={handleReset} autoComplete="off" className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#143B28] mb-1">New Password (8+ chars)</label>
+                <label htmlFor="admin-reset-password" className="block text-xs font-semibold text-[#143B28] mb-1">
+                  New Password (8–72 chars)
+                </label>
                 <input
+                  id="admin-reset-password"
                   type="password"
                   required
+                  minLength={8}
+                  maxLength={72}
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -243,8 +259,11 @@ export function AdminAuthScreen() {
           ) : showActivate && !adminConfigured ? (
             <form onSubmit={handleActivate} autoComplete="off" className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#143B28] mb-1">Admin Name</label>
+                <label htmlFor="admin-activate-name" className="block text-xs font-semibold text-[#143B28] mb-1">
+                  Admin Name
+                </label>
                 <input
+                  id="admin-activate-name"
                   type="text"
                   required
                   autoComplete="name"
@@ -255,8 +274,11 @@ export function AdminAuthScreen() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#143B28] mb-1">Cloud Admin Email</label>
+                <label htmlFor="admin-activate-email" className="block text-xs font-semibold text-[#143B28] mb-1">
+                  Cloud Admin Email
+                </label>
                 <input
+                  id="admin-activate-email"
                   type="email"
                   required
                   autoComplete="email"
@@ -267,10 +289,15 @@ export function AdminAuthScreen() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#143B28] mb-1">Password (8+ characters)</label>
+                <label htmlFor="admin-activate-password" className="block text-xs font-semibold text-[#143B28] mb-1">
+                  Password (8–72 characters)
+                </label>
                 <input
+                  id="admin-activate-password"
                   type="password"
                   required
+                  minLength={8}
+                  maxLength={72}
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -296,8 +323,11 @@ export function AdminAuthScreen() {
             <div className="space-y-4">
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#143B28] mb-1">Email Address</label>
+                  <label htmlFor="admin-login-email" className="block text-xs font-semibold text-[#143B28] mb-1">
+                    Email Address
+                  </label>
                   <input
+                    id="admin-login-email"
                     type="email"
                     required
                     autoComplete="username"
@@ -309,7 +339,9 @@ export function AdminAuthScreen() {
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-[#143B28]">Password</label>
+                    <label htmlFor="admin-login-password" className="block text-xs font-semibold text-[#143B28]">
+                      Password
+                    </label>
                     <button
                       type="button"
                       onClick={() => switchMode('forgot')}
@@ -319,6 +351,7 @@ export function AdminAuthScreen() {
                     </button>
                   </div>
                   <input
+                    id="admin-login-password"
                     type="password"
                     required
                     autoComplete="current-password"

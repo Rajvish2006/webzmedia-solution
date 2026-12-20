@@ -76,32 +76,24 @@ export function Footer() {
                 </a>
               </li>
             </ul>
-            <div className="mt-5 flex items-center gap-3">
-              {socialItems.map(({ name, url, Icon }) =>
-                url ? (
-                  <a
-                    key={name}
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={name}
-                    className="w-9 h-9 rounded-lg border border-emerald-600/60 bg-[#15593D] flex items-center justify-center text-emerald-50 hover:text-[#ECFDF5] hover:border-[#34D399] transition-colors"
-                  >
-                    <Icon className="w-4 h-4" />
-                  </a>
-                ) : (
-                  <Link
-                    key={name}
-                    to="/contact"
-                    title={`${name} profile link can be configured in Admin Settings`}
-                    aria-label={name}
-                    className="w-9 h-9 rounded-lg border border-emerald-600/50 bg-[#15593D]/80 flex items-center justify-center text-emerald-100/85 hover:text-[#ECFDF5] hover:border-emerald-400 transition-colors"
-                  >
-                    <Icon className="w-4 h-4" />
-                  </Link>
-                )
-              )}
-            </div>
+            {socialItems.some((item) => Boolean(item.url)) && (
+              <div className="mt-5 flex items-center gap-3">
+                {socialItems
+                  .filter((item) => Boolean(item.url))
+                  .map(({ name, url, Icon }) => (
+                    <a
+                      key={name}
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={name}
+                      className="w-9 h-9 rounded-lg border border-emerald-600/60 bg-[#15593D] flex items-center justify-center text-emerald-50 hover:text-[#ECFDF5] hover:border-[#34D399] transition-colors"
+                    >
+                      <Icon className="w-4 h-4" aria-hidden="true" />
+                    </a>
+                  ))}
+              </div>
+            )}
           </div>
 
           {/* Column 4: Address */}

@@ -29,7 +29,7 @@ export const initialSettings: WebsiteSettingsRecord = {
     heroTitle: 'Grow Your Business With Smart Digital Solutions',
     heroSubtitle:
       'We at Webz Media Solution promise to deliver customized, optimized, and cost-effective Digital Marketing and Website Design Services to our clients.',
-    heroImage: '/src/assets/images/hero_agency_workspace_1796722607358.jpg',
+    heroImage: '/src/assets/images/hero_agency_workspace_1796722607358.webp',
     aboutHeading: 'Who We Are',
     aboutDescription:
       'Webz Media Solution is a digital solutions agency committed to helping businesses grow through innovative digital marketing, creative website design, and result-oriented online strategies.',
@@ -37,7 +37,7 @@ export const initialSettings: WebsiteSettingsRecord = {
       'To make clean web engineering, transparent search marketing, and conversion-focused campaigns accessible and measurable for Indian and global businesses.',
     aboutVision:
       'To be the long-term digital partner businesses trust when turning their website into a reliable source of qualified enquiries and revenue.',
-    aboutImage: '/src/assets/images/about_team_collaboration_1796722608834.jpg',
+    aboutImage: '/src/assets/images/about_team_collaboration_1796722608834.webp',
     ctaHeading: 'Ready to Grow Your Business Online?',
     ctaDescription:
       "Let's discuss your business goals and create the right digital strategy for your success.",
@@ -64,7 +64,7 @@ export const initialServices: ServiceRecord[] = [
     description:
       'Your website is often the first conversation a prospect has with your company. We design and engineer custom React, WordPress, and full-stack business websites tailored to your brand positioning and sales workflow.\n\nEvery site is built mobile-first, optimized for Core Web Vitals, structured with clean semantic HTML for search indexing, and connected directly to your enquiry and CRM pipelines.',
     icon: 'Layout',
-    image: '/src/assets/images/hero_agency_workspace_1796722607358.jpg',
+    image: '/src/assets/images/hero_agency_workspace_1796722607358.webp',
     features: [
       'Custom responsive UI architecture for mobile, tablet, and desktop',
       'Clean Core Web Vitals and fast page load performance',
@@ -92,7 +92,7 @@ export const initialServices: ServiceRecord[] = [
     description:
       'We build dependable e-commerce stores designed to reduce checkout friction and increase average order value. From D2C fashion and jewellery brands to B2B wholesale portals, we handle catalog structure, Razorpay/Stripe payment integration, GST invoicing, and order notifications.',
     icon: 'ShoppingBag',
-    image: '/src/assets/images/portfolio_ecommerce_retail_1796722610431.jpg',
+    image: '/src/assets/images/portfolio_ecommerce_retail_1796722610431.webp',
     features: [
       'High-converting product pages with variant and stock management',
       'Razorpay, PayU, UPI, and international card checkout integration',
@@ -120,7 +120,7 @@ export const initialServices: ServiceRecord[] = [
     description:
       'Sustainable organic search growth comes from fixing crawl barriers, structuring pages around real buyer intent, and publishing useful content consistently. We audit your technical foundation, optimize local Google Business Profiles, refine internal linking, and report clearly on impressions, clicks, and enquiries—without unrealistic ranking guarantees.',
     icon: 'Search',
-    image: '/src/assets/images/blog_seo_strategy_1796722608149.jpg',
+    image: '/src/assets/images/blog_seo_strategy_1796722608149.webp',
     features: [
       'Comprehensive technical site audit and crawl error resolution',
       'Local SEO and Google Business Profile optimization for Kolkata & regional markets',
@@ -148,7 +148,7 @@ export const initialServices: ServiceRecord[] = [
     description:
       'We help brands maintain an authentic, recognizable voice across social channels. Instead of generic filler templates, our team plans monthly content pillars—combining product storytelling, educational carousels, reels scripts, and active audience responses.',
     icon: 'Share2',
-    image: '/src/assets/images/blog_social_ads_1796722610061.jpg',
+    image: '/src/assets/images/blog_social_ads_1796722610061.webp',
     features: [
       'Monthly content calendar aligned with seasonal offers and launches',
       'Custom carousel graphics, reel concepts, and copywriting',
@@ -176,7 +176,7 @@ export const initialServices: ServiceRecord[] = [
     description:
       'Capture prospects at the exact moment they search for your products or services. We structure tight keyword ad groups, filter out wasted spend with negative keyword lists, configure server-side and GA4 conversion tracking, and pair ads with focused landing pages.',
     icon: 'Target',
-    image: '/src/assets/images/portfolio_saas_analytics_1796722610371.jpg',
+    image: '/src/assets/images/portfolio_saas_analytics_1796722610371.webp',
     features: [
       'Search, Shopping, and Remarketing campaign setup and bid management',
       'Negative keyword pruning to eliminate irrelevant clicks',
@@ -204,7 +204,7 @@ export const initialServices: ServiceRecord[] = [
     description:
       'Meta advertising works best when sharp creative meets clean audience segmentation. We build full-funnel Facebook and Instagram ad campaigns—testing multiple hooks, configuring Meta Pixel and Conversions API events, and optimizing toward qualified leads or purchases.',
     icon: 'Megaphone',
-    image: '/src/assets/images/blog_social_ads_1796722610061.jpg',
+    image: '/src/assets/images/blog_social_ads_1796722610061.webp',
     features: [
       'Meta Pixel & Conversions API event verification',
       'Audience segmentation (lookalikes, custom retargeting, local geo-fencing)',
@@ -288,7 +288,7 @@ export const initialServices: ServiceRecord[] = [
     description:
       'Clear, informative writing builds trust faster than aggressive sales copy. We interview your subject-matter leads and produce well-structured website pages, industry blog articles, and client case studies that answer buyer questions and support search visibility.',
     icon: 'FileText',
-    image: '/src/assets/images/blog_seo_strategy_1796722608149.jpg',
+    image: '/src/assets/images/blog_seo_strategy_1796722608149.webp',
     features: [
       'Conversion-focused website & service page copywriting',
       'Search-structured long-form blog posts and guides',
@@ -372,7 +372,7 @@ export const initialServices: ServiceRecord[] = [
     description:
       'Not sure whether to prioritize SEO, Google Ads, or a website rebuild first? Book a structured strategy engagement where we audit your existing analytics, review competitor positioning, identify conversion leaks, and hand you a clear 90-day execution roadmap.',
     icon: 'Compass',
-    image: '/src/assets/images/about_team_collaboration_1796722608834.jpg',
+    image: '/src/assets/images/about_team_collaboration_1796722608834.webp',
     features: [
       'Full audit of website UX, analytics tracking, and ad accounts',
       'Channel prioritization and realistic monthly budget allocation',
@@ -400,7 +400,7 @@ export const initialServices: ServiceRecord[] = [
     description:
       'Turn WhatsApp into a structured, always-on customer acquisition and support channel. We configure the official Meta WhatsApp Cloud API, apply for verified Business Manager status, build multi-step automated greeting and lead qualification flows, and sync incoming chats directly into your CRM or Google Sheets.\n\nIdeal for clinics, real estate agencies, coaching institutes, and local service providers looking to respond to prospects within seconds.',
     icon: 'MessageCircle',
-    image: '/src/assets/images/blog_social_ads_1796722610061.jpg',
+    image: '/src/assets/images/blog_social_ads_1796722610061.webp',
     features: [
       'Official Meta WhatsApp Business Cloud API onboarding & verification',
       'Automated lead capture chatbots with instant FAQ & slot booking flows',
@@ -428,7 +428,7 @@ export const initialServices: ServiceRecord[] = [
     description:
       'Traditional web forms often lose mobile shoppers before submission. Click-to-WhatsApp (CTWA) Meta campaigns send qualified Facebook, Instagram, and Reels traffic straight into a guided WhatsApp conversation where automated prompts collect requirements, share brochures, and book callbacks.\n\nWe connect Meta Pixel and Conversions API feedback loops so Meta optimizes for qualified conversations—not just accidental clicks.',
     icon: 'Smartphone',
-    image: '/src/assets/images/blog_social_ads_1796722610061.jpg',
+    image: '/src/assets/images/blog_social_ads_1796722610061.webp',
     features: [
       'Facebook & Instagram Click-to-WhatsApp ad architecture',
       'Automated welcome greeting & requirement-collection prompts',
@@ -456,7 +456,7 @@ export const initialServices: ServiceRecord[] = [
     description:
       'Bring your online storefront directly into the chat window customers already open every day. We link your e-commerce catalog to Meta Commerce Manager for in-chat product browsing, configure automated order confirmation and abandoned-cart nudges, and run compliant promotional broadcasts to segmented buyer lists.',
     icon: 'Bot',
-    image: '/src/assets/images/portfolio_ecommerce_retail_1796722610431.jpg',
+    image: '/src/assets/images/portfolio_ecommerce_retail_1796722610431.webp',
     features: [
       'Meta Commerce Manager catalog sync inside WhatsApp Business',
       'Automated abandoned-cart recovery & COD verification messages',
@@ -484,7 +484,7 @@ export const initialServices: ServiceRecord[] = [
     description:
       'Reliable email communication drives repeat purchases and keeps your brand out of spam folders. We configure custom-domain business mailboxes (Google Workspace or Zoho Mail), authenticate SPF, DKIM, and DMARC DNS records, connect transactional SMTP or Resend delivery for website enquiries, and design automated welcome and promotional newsletter flows.',
     icon: 'Mail',
-    image: '/src/assets/images/portfolio_saas_analytics_1796722610371.jpg',
+    image: '/src/assets/images/portfolio_saas_analytics_1796722610371.webp',
     features: [
       'Google Workspace & Zoho Mail custom-domain mailbox setup',
       'Full SPF, DKIM, and DMARC inbox deliverability authentication',
@@ -739,8 +739,8 @@ export const initialPortfolio: PortfolioRecord[] = [
     description:
       'Redesigned and engineered a mobile-first D2C fashion storefront with instant collection filtering, size guide drawers, and streamlined UPI checkout—reducing cart abandonment across mobile shoppers.',
     outcomeMetric: '+142% Mobile Checkout Completion in 4 Months',
-    thumbnail: '/src/assets/images/portfolio_ecommerce_retail_1796722610431.jpg',
-    projectImages: ['/src/assets/images/portfolio_ecommerce_retail_1796722610431.jpg'],
+    thumbnail: '/src/assets/images/portfolio_ecommerce_retail_1796722610431.webp',
+    projectImages: ['/src/assets/images/portfolio_ecommerce_retail_1796722610431.webp'],
     projectUrl: 'https://webzmedia.co.in',
     status: 'active',
     createdAt: now,
@@ -755,8 +755,8 @@ export const initialPortfolio: PortfolioRecord[] = [
     description:
       'Built a clean corporate web platform and client quote estimator for an eastern India logistics provider, replacing an outdated static brochure site with structured service pages and CRM-routed RFQs.',
     outcomeMetric: '3.1x Qualified Corporate RFQs Within 90 Days',
-    thumbnail: '/src/assets/images/portfolio_saas_analytics_1796722610371.jpg',
-    projectImages: ['/src/assets/images/portfolio_saas_analytics_1796722610371.jpg'],
+    thumbnail: '/src/assets/images/portfolio_saas_analytics_1796722610371.webp',
+    projectImages: ['/src/assets/images/portfolio_saas_analytics_1796722610371.webp'],
     projectUrl: 'https://webzmedia.co.in',
     status: 'active',
     createdAt: now,
@@ -771,8 +771,8 @@ export const initialPortfolio: PortfolioRecord[] = [
     description:
       'Restructured location pages across Kolkata suburbs, optimized Google Business Profiles, and launched targeted Google Search campaigns for preventive health packages with verified call tracking.',
     outcomeMetric: '44% Lower Cost Per Booked Appointment',
-    thumbnail: '/src/assets/images/blog_seo_strategy_1796722608149.jpg',
-    projectImages: ['/src/assets/images/blog_seo_strategy_1796722608149.jpg'],
+    thumbnail: '/src/assets/images/blog_seo_strategy_1796722608149.webp',
+    projectImages: ['/src/assets/images/blog_seo_strategy_1796722608149.webp'],
     projectUrl: 'https://webzmedia.co.in',
     status: 'active',
     createdAt: now,
@@ -787,8 +787,8 @@ export const initialPortfolio: PortfolioRecord[] = [
     description:
       'Produced a cohesive seasonal creative kit across Instagram Stories and Reels paired with fast-loading itinerary enquiry landing pages for group departures.',
     outcomeMetric: '280+ Verified Package Leads in Q1 Campaign',
-    thumbnail: '/src/assets/images/blog_social_ads_1796722610061.jpg',
-    projectImages: ['/src/assets/images/blog_social_ads_1796722610061.jpg'],
+    thumbnail: '/src/assets/images/blog_social_ads_1796722610061.webp',
+    projectImages: ['/src/assets/images/blog_social_ads_1796722610061.webp'],
     projectUrl: 'https://webzmedia.co.in',
     status: 'active',
     createdAt: now,
@@ -805,7 +805,7 @@ export const initialBlogs: BlogRecord[] = [
       'Why clear service architecture, fast mobile loading, and verified Google Business signals outperform generic keyword stuffing.',
     content:
       'Many business websites treat search engine optimization as an afterthought—adding a few meta keywords after launch and hoping enquiries follow. In practice, search engines and prospective buyers look for the exact same thing: clarity.\n\nStart by giving every core service its own dedicated URL rather than burying ten offerings on a single page. When someone in Baguiati, Salt Lake, or South Kolkata searches for a specific solution, a dedicated service page answers their intent directly with scope, timelines, and proof.\n\nSecond, prioritize Core Web Vitals on mid-range mobile devices. Compress hero media, remove heavy third-party chat widgets that block rendering, and keep forms simple. Faster pages reduce bounce rates and improve how efficiently paid and organic traffic converts.\n\nFinally, pair your website with an accurate Google Business Profile—consistent NAP (Name, Address, Phone) details, real studio photography, and steady customer reviews. Over 3 to 6 months, this combination builds compounding visibility without relying on risky shortcuts.',
-    featuredImage: '/src/assets/images/blog_seo_strategy_1796722608149.jpg',
+    featuredImage: '/src/assets/images/blog_seo_strategy_1796722608149.webp',
     author: 'Arjun Chatterjee',
     category: 'SEO Strategy',
     tags: ['Local SEO', 'Kolkata Business', 'Web Architecture'],
@@ -828,7 +828,7 @@ export const initialBlogs: BlogRecord[] = [
       'Sending paid search clicks to a generic homepage leaks budget. Here is how message-matched landing pages fix conversion rates.',
     content:
       'When businesses tell us their Google Ads are generating clicks but very few calls, the bottleneck is rarely the ad platform alone—it is almost always the post-click experience.\n\nA homepage is built to serve everyone: job applicants, existing customers, investors, and casual browsers. A paid search visitor clicking an ad for "E-commerce Website Development" wants immediate confirmation they are in the right place, clear pricing expectations or deliverables, relevant portfolio proof, and a straightforward enquiry form.\n\nBy matching the landing page headline to the search ad group, removing distracting navigation detours, and placing one crisp testimonial adjacent to the form, conversion rates routinely double. Higher landing page relevance also improves Google Ads Quality Score, lowering your cost per click over time.',
-    featuredImage: '/src/assets/images/portfolio_saas_analytics_1796722610371.jpg',
+    featuredImage: '/src/assets/images/portfolio_saas_analytics_1796722610371.webp',
     author: 'Riya Sen',
     category: 'Performance Ads',
     tags: ['Google Ads', 'Landing Pages', 'Conversion'],
@@ -851,7 +851,7 @@ export const initialBlogs: BlogRecord[] = [
       'Stop scrambling for daily posts. Use a four-pillar monthly calendar that connects social content directly to business goals.',
     content:
       'Posting daily without a clear theme quickly burns out small marketing teams and leaves brand feeds looking inconsistent. A reliable social media system relies on four repeatable content pillars rather than constant reinvention.\n\nPillar 1 is Proof & Outcomes: real client projects, behind-the-scenes work, and customer stories. Pillar 2 is Practical Education: short carousels answering the top five questions prospects ask on sales calls. Pillar 3 is Product or Service Clarity: concise breakdowns of what is included in a package. Pillar 4 is Human Culture: introductions to the people actually delivering the work.\n\nBatching design and copy two weeks ahead frees your team to spend real time responding to comments and direct messages—where social enquiries actually convert.',
-    featuredImage: '/src/assets/images/blog_social_ads_1796722610061.jpg',
+    featuredImage: '/src/assets/images/blog_social_ads_1796722610061.webp',
     author: 'Souvik Banerjee',
     category: 'Social Media',
     tags: ['Social Media Marketing', 'Content Calendar', 'Branding'],

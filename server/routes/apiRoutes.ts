@@ -51,7 +51,14 @@ import {
   submitEnquiry,
   updateEnquiry,
 } from '../controllers/enquiryController.js';
-import { asyncHandler, authLimiter, enquiryLimiter, requireAdminAuth } from '../middleware/auth.js';
+import {
+  asyncHandler,
+  authLimiter,
+  enquiryLimiter,
+  forgotPasswordLimiter,
+  requireAdminAuth,
+  setNoStoreHeaders,
+} from '../middleware/auth.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -63,6 +70,7 @@ export function createApiRouter(dbMode: 'mongodb' | 'local-store'): Router {
 
   // Health Check
   router.get('/health', (_req, res) => {
+    setNoStoreHeaders(res);
     res.json({
       status: 'ok',
       database: dbMode,
@@ -75,7 +83,7 @@ export function createApiRouter(dbMode: 'mongodb' | 'local-store'): Router {
   router.post('/auth/activate-cloud-admin', authLimiter, asyncHandler(activateCloudAdmin));
   router.post('/auth/login', authLimiter, asyncHandler(loginAdmin));
   router.post('/auth/logout', asyncHandler(logoutAdmin));
-  router.post('/auth/forgot-password', authLimiter, asyncHandler(forgotPassword));
+  router.post('/auth/forgot-password', forgotPasswordLimiter, asyncHandler(forgotPassword));
   router.post('/auth/reset-password', authLimiter, asyncHandler(resetPassword));
   router.get('/auth/me', requireAdminAuth, asyncHandler(getCurrentAdmin));
   router.put('/auth/profile', requireAdminAuth, asyncHandler(updateAdminProfile));
@@ -98,7 +106,7 @@ export function createApiRouter(dbMode: 'mongodb' | 'local-store'): Router {
   router.delete('/pricing/:id', requireAdminAuth, asyncHandler(deletePricing));
 
   // Enquiries & Outbound Email Services
-  router.get('/enquiries/captcha', getCaptcha);
+  router.get('/enquiries/captcha', asyncHandler(getCaptcha));
   router.post('/enquiries', enquiryLimiter, asyncHandler(submitEnquiry));
   router.get('/enquiries', requireAdminAuth, asyncHandler(listEnquiries));
   router.get('/enquiries/:id', requireAdminAuth, asyncHandler(getEnquiryById));

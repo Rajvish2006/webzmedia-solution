@@ -1,7 +1,15 @@
 import { NextFunction, Request, RequestHandler, Response } from 'express';
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
-import { env, JWT_AUDIENCE, JWT_ISSUER } from '../config/env.js';
+import mongoose from 'mongoose';
+import {
+  env,
+  isHostAllowed,
+  isOriginAllowed,
+  isProductionEnvironment,
+  JWT_AUDIENCE,
+  JWT_ISSUER,
+} from '../config/env.js';
+import { RateLimitBucketModel } from '../models/mongooseModels.js';
 import { db } from '../services/dataStore.js';
 import { stripDangerousKeys } from '../validators/input.js';
 
@@ -25,34 +33,103 @@ export function asyncHandler(
 }
 
 function resolveClientIp(req: Request): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  const rawIp =
-    typeof forwarded === 'string' && forwarded.trim()
-      ? forwarded.split(',')[0].trim()
-      : Array.isArray(forwarded) && forwarded[0]
-        ? forwarded[0].split(',')[0].trim()
-        : req.ip || req.socket?.remoteAddress || '0.0.0.0';
-  return ipKeyGenerator(rawIp);
+  const ip = req.ip || req.socket?.remoteAddress || '0.0.0.0';
+  return String(ip).replace(/^::ffff:/, '').trim().slice(0, 64) || '0.0.0.0';
 }
 
-export const authLimiter = rateLimit({
+const devRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function createDistributedRateLimiter(options: {
+  prefix: string;
+  windowMs: number;
+  max: number;
+  message: string;
+  failClosed: boolean;
+}): RequestHandler {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    const clientIp = resolveClientIp(req);
+    const nowMs = Date.now();
+    const windowSlot = Math.floor(nowMs / options.windowMs);
+    const resetAtMs = (windowSlot + 1) * options.windowMs;
+    const resetAtDate = new Date(resetAtMs);
+    const key = `${options.prefix}:${windowSlot}:${clientIp}`;
+
+    res.setHeader('RateLimit-Limit', String(options.max));
+
+    try {
+      let count = 0;
+      if (mongoose.connection.readyState === 1) {
+        const doc = (await RateLimitBucketModel.findOneAndUpdate(
+          { key },
+          {
+            $inc: { count: 1 },
+            $setOnInsert: { resetAt: resetAtDate },
+          },
+          { upsert: true, new: true }
+        ).lean()) as { count: number } | null;
+        count = doc?.count ?? 1;
+      } else if (!isProductionEnvironment()) {
+        if (devRateBuckets.size > 5000) {
+          for (const [k, v] of devRateBuckets.entries()) {
+            if (v.resetAt <= nowMs) devRateBuckets.delete(k);
+          }
+        }
+        const existing = devRateBuckets.get(key);
+        if (!existing || existing.resetAt <= nowMs) {
+          devRateBuckets.set(key, { count: 1, resetAt: resetAtMs });
+          count = 1;
+        } else {
+          existing.count += 1;
+          count = existing.count;
+        }
+      } else {
+        throw new Error('Distributed rate-limit storage unavailable.');
+      }
+
+      const remaining = Math.max(0, options.max - count);
+      const retryAfterSec = Math.max(1, Math.ceil((resetAtMs - nowMs) / 1000));
+      res.setHeader('RateLimit-Remaining', String(remaining));
+      res.setHeader('RateLimit-Reset', String(retryAfterSec));
+
+      if (count > options.max) {
+        res.setHeader('Retry-After', String(retryAfterSec));
+        res.status(429).json({ message: options.message });
+        return;
+      }
+      next();
+    } catch (err) {
+      console.error('[RateLimiter Error]:', (err as Error).name || 'StorageError');
+      if (options.failClosed) {
+        res.status(503).json({ message: 'Service temporarily unavailable. Please try again shortly.' });
+        return;
+      }
+      next();
+    }
+  };
+}
+
+export const authLimiter = createDistributedRateLimiter({
+  prefix: 'auth',
   windowMs: 15 * 60 * 1000,
   max: 25,
-  standardHeaders: true,
-  legacyHeaders: false,
-  keyGenerator: resolveClientIp,
-  validate: { ip: false, xForwardedForHeader: false, keyGeneratorIpFallback: false },
-  message: { message: 'Too many authentication attempts. Please try again in 15 minutes.' },
+  failClosed: true,
+  message: 'Too many authentication attempts. Please try again in 15 minutes.',
 });
 
-export const enquiryLimiter = rateLimit({
+export const forgotPasswordLimiter = createDistributedRateLimiter({
+  prefix: 'forgot',
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  failClosed: true,
+  message: 'Too many password reset requests. Please try again in 15 minutes.',
+});
+
+export const enquiryLimiter = createDistributedRateLimiter({
+  prefix: 'enquiry',
   windowMs: 15 * 60 * 1000,
   max: 15,
-  standardHeaders: true,
-  legacyHeaders: false,
-  keyGenerator: resolveClientIp,
-  validate: { ip: false, xForwardedForHeader: false, keyGeneratorIpFallback: false },
-  message: { message: 'Too many enquiries submitted from this address. Please try again shortly.' },
+  failClosed: isProductionEnvironment(),
+  message: 'Too many enquiries submitted from this address. Please try again shortly.',
 });
 
 export function sanitizeBodyMiddleware(req: Request, _res: Response, next: NextFunction): void {
@@ -84,8 +161,19 @@ export function parseCookieValue(cookieHeader: string | undefined, name: string)
 export function isSameOriginMutationAllowed(req: Request): boolean {
   const rawOrigin = req.headers.origin;
   const rawReferer = req.headers.referer;
-  const candidate = typeof rawOrigin === 'string' ? rawOrigin : typeof rawReferer === 'string' ? rawReferer : '';
+  const candidate =
+    typeof rawOrigin === 'string' && rawOrigin.trim()
+      ? rawOrigin.trim()
+      : typeof rawReferer === 'string' && rawReferer.trim()
+        ? rawReferer.trim()
+        : '';
   if (!candidate) return false;
+
+  // Always allow explicitly configured trusted origins (env.allowedOrigins)
+  if (isOriginAllowed(candidate)) {
+    return true;
+  }
+
   let parsedOriginHost = '';
   try {
     parsedOriginHost = new URL(candidate).host.toLowerCase();
@@ -93,18 +181,14 @@ export function isSameOriginMutationAllowed(req: Request): boolean {
     return false;
   }
 
-  const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase();
-  const host = String(req.headers.host || '').trim().toLowerCase();
-  const allowedHosts = new Set([forwardedHost, host].filter(Boolean));
-  for (const configuredUrl of env.allowedOrigins) {
-    try {
-      allowedHosts.add(new URL(configuredUrl).host.toLowerCase());
-    } catch {
-      // ignore invalid URL
-    }
+  // Strictly reject untrusted Host / X-Forwarded-Host headers in production
+  if (isProductionEnvironment()) {
+    return isHostAllowed(parsedOriginHost);
   }
 
-  return allowedHosts.has(parsedOriginHost);
+  // In local development, also allow matching local host
+  const devHost = String(req.headers.host || '').trim().toLowerCase();
+  return Boolean(devHost && parsedOriginHost === devHost);
 }
 
 export function setNoStoreHeaders(res: Response): void {

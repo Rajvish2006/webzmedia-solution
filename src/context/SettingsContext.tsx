@@ -22,7 +22,7 @@ const defaultSettings: WebsiteSettings = {
     heroTitle: 'Grow Your Business With Smart Digital Solutions',
     heroSubtitle:
       'We at Webz Media Solution promise to deliver customized, optimized, and cost-effective Digital Marketing and Website Design Services to our clients.',
-    heroImage: '/src/assets/images/hero_agency_workspace_1796722607358.jpg',
+    heroImage: '/src/assets/images/hero_agency_workspace_1796722607358.webp',
     aboutHeading: 'Who We Are',
     aboutDescription:
       'Webz Media Solution is a digital solutions agency committed to helping businesses grow through innovative digital marketing, creative website design, and result-oriented online strategies.',
@@ -30,7 +30,7 @@ const defaultSettings: WebsiteSettings = {
       'To make clean web engineering, transparent search marketing, and conversion-focused campaigns accessible and measurable for Indian and global businesses.',
     aboutVision:
       'To be the long-term digital partner businesses trust when turning their website into a reliable source of qualified enquiries and revenue.',
-    aboutImage: '/src/assets/images/about_team_collaboration_1796722608834.jpg',
+    aboutImage: '/src/assets/images/about_team_collaboration_1796722608834.webp',
     ctaHeading: 'Ready to Grow Your Business Online?',
     ctaDescription:
       "Let's discuss your business goals and create the right digital strategy for your success.",

@@ -38,12 +38,12 @@ export function SettingsPanel({ section }: { section: 'contact' | 'social' | 'ho
     <div>
     <form onSubmit={handleSave} className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-5 max-w-3xl">
       {message && (
-        <div className="rounded-lg border border-emerald-300 bg-[#D9F3E3] px-4 py-2.5 text-xs text-[#143B28]">
+        <div role="status" className="rounded-lg border border-emerald-300 bg-[#D9F3E3] px-4 py-2.5 text-xs text-[#143B28]">
           {message}
         </div>
       )}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-800">
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-800">
           {error}
         </div>
       )}
@@ -461,12 +461,12 @@ function EmailDeliveryCard({ defaultEmail }: { defaultEmail: string }) {
       </div>
 
       {feedback && (
-        <div className="rounded-lg bg-[#D9F3E3] border border-emerald-300 px-3.5 py-2 text-xs text-[#143B28]">
+        <div role="status" className="rounded-lg bg-[#D9F3E3] border border-emerald-300 px-3.5 py-2 text-xs text-[#143B28]">
           {feedback}
         </div>
       )}
       {error && (
-        <div className="rounded-lg bg-red-50 border border-red-200 px-3.5 py-2 text-xs text-red-800">
+        <div role="alert" className="rounded-lg bg-red-50 border border-red-200 px-3.5 py-2 text-xs text-red-800">
           {error}
         </div>
       )}
@@ -475,6 +475,7 @@ function EmailDeliveryCard({ defaultEmail }: { defaultEmail: string }) {
         <input
           type="email"
           required
+          aria-label="Test email recipient address"
           value={recipient}
           onChange={(e) => setRecipient(e.target.value)}
           placeholder="recipient@yourdomain.com"
@@ -600,6 +601,10 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
       setError('New password must be at least 8 non-space characters long.');
       return;
     }
+    if (new TextEncoder().encode(newPassword).length > 72) {
+      setError('New password must be 72 bytes or fewer.');
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setError('New passwords do not match.');
       return;
@@ -628,11 +633,22 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
     return (
       <form onSubmit={handleProfileSave} className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-4 max-w-lg">
         <h2 className="font-display text-lg font-bold text-[#143B28]">Admin Profile</h2>
-        {message && <div className="rounded-lg bg-[#D9F3E3] border border-emerald-300 p-3 text-xs text-[#143B28]">{message}</div>}
-        {error && <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-800">{error}</div>}
+        {message && (
+          <div role="status" className="rounded-lg bg-[#D9F3E3] border border-emerald-300 p-3 text-xs text-[#143B28]">
+            {message}
+          </div>
+        )}
+        {error && (
+          <div role="alert" className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-800">
+            {error}
+          </div>
+        )}
         <div>
-          <label className="block text-xs font-semibold text-[#143B28] mb-1">Full Name</label>
+          <label htmlFor="admin-profile-name" className="block text-xs font-semibold text-[#143B28] mb-1">
+            Full Name
+          </label>
           <input
+            id="admin-profile-name"
             type="text"
             required
             value={name}
@@ -641,8 +657,11 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-[#143B28] mb-1">Email Address</label>
+          <label htmlFor="admin-profile-email" className="block text-xs font-semibold text-[#143B28] mb-1">
+            Email Address
+          </label>
           <input
+            id="admin-profile-email"
             type="email"
             required
             value={email}
@@ -664,11 +683,22 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
   return (
     <form onSubmit={handlePasswordChange} className="rounded-xl border border-emerald-200 bg-[#EBF8F0] p-6 space-y-4 max-w-lg">
       <h2 className="font-display text-lg font-bold text-[#143B28]">Change Password</h2>
-      {message && <div className="rounded-lg bg-[#D9F3E3] border border-emerald-300 p-3 text-xs text-[#143B28]">{message}</div>}
-      {error && <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-800">{error}</div>}
+      {message && (
+        <div role="status" className="rounded-lg bg-[#D9F3E3] border border-emerald-300 p-3 text-xs text-[#143B28]">
+          {message}
+        </div>
+      )}
+      {error && (
+        <div role="alert" className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-800">
+          {error}
+        </div>
+      )}
       <div>
-        <label className="block text-xs font-semibold text-[#143B28] mb-1">Current Password</label>
+        <label htmlFor="admin-current-pw" className="block text-xs font-semibold text-[#143B28] mb-1">
+          Current Password
+        </label>
         <input
+          id="admin-current-pw"
           type="password"
           required
           autoComplete="current-password"
@@ -678,10 +708,15 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
         />
       </div>
       <div>
-        <label className="block text-xs font-semibold text-[#143B28] mb-1">New Password (8+ chars)</label>
+        <label htmlFor="admin-new-pw" className="block text-xs font-semibold text-[#143B28] mb-1">
+          New Password (8–72 chars)
+        </label>
         <input
+          id="admin-new-pw"
           type="password"
           required
+          minLength={8}
+          maxLength={72}
           autoComplete="new-password"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
@@ -689,10 +724,15 @@ export function AdminAccountPanel({ mode }: { mode: 'profile' | 'password' }) {
         />
       </div>
       <div>
-        <label className="block text-xs font-semibold text-[#143B28] mb-1">Confirm New Password</label>
+        <label htmlFor="admin-confirm-pw" className="block text-xs font-semibold text-[#143B28] mb-1">
+          Confirm New Password
+        </label>
         <input
+          id="admin-confirm-pw"
           type="password"
           required
+          minLength={8}
+          maxLength={72}
           autoComplete="new-password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}

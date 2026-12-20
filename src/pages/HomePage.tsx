@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
@@ -15,8 +15,11 @@ import {
 import { SafeImage } from '../components/SafeImage';
 import { SEOHead } from '../components/SEOHead';
 import { ServiceIcon } from '../components/ServiceIcon';
-import { AgencyStudioCanvas } from '../components/three/AgencyStudioCanvas';
 import { useSettings } from '../context/SettingsContext';
+
+const AgencyStudioCanvas = lazy(() =>
+  import('../components/three/AgencyStudioCanvas').then((m) => ({ default: m.AgencyStudioCanvas }))
+);
 import { api } from '../services/api';
 import { BlogPost, PortfolioProject, PricingPackage, Service, Testimonial } from '../types';
 
@@ -250,7 +253,21 @@ export function HomePage() {
               transition={{ duration: 0.4 }}
               className="lg:col-span-6 flex"
             >
-              <AgencyStudioCanvas fallbackImage={hc.heroImage} />
+              <Suspense
+                fallback={
+                  <div className="w-full min-h-[340px] lg:min-h-[420px] rounded-2xl overflow-hidden border border-emerald-500/30 bg-[#15593D]">
+                    <SafeImage
+                      src={hc.heroImage}
+                      alt="Webz Media Solution digital studio"
+                      fallbackTitle="Webz Media Solution"
+                      priority
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                }
+              >
+                <AgencyStudioCanvas fallbackImage={hc.heroImage} />
+              </Suspense>
             </motion.div>
           </div>
 
@@ -638,7 +655,7 @@ export function HomePage() {
 
               <div className="aspect-[16/10] rounded-2xl overflow-hidden border border-emerald-200 bg-[#15593D]">
                 <SafeImage
-                  src="/src/assets/images/hero_agency_workspace_1796722607358.jpg"
+                  src="/src/assets/images/hero_agency_workspace_1796722607358.webp"
                   alt="Webz Media Solution engineering workstation"
                   fallbackTitle="Webz Media Solution Workspace"
                   className="w-full h-full object-cover"

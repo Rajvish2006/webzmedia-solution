@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
-import { AuthenticatedRequest, isVerifiedAdminRequest } from '../middleware/auth.js';
+import { AuthenticatedRequest, isVerifiedAdminRequest, setNoStoreHeaders } from '../middleware/auth.js';
 import { db } from '../services/dataStore.js';
 import { storeUploadedImage } from '../services/mediaService.js';
 import {
   isSafeMediaOrLinkUrl,
+  parseOptionalIsoDate,
   sanitizeRichText,
   sanitizeString,
   slugify,
@@ -14,32 +15,47 @@ function cleanArray(input: unknown): string[] {
   return input.map((v) => sanitizeString(v, 300)).filter(Boolean);
 }
 
+function setPublicCacheHeaders(res: Response): void {
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+}
+
+function wantsPagination(req: Request): boolean {
+  return req.query.page !== undefined || req.query.limit !== undefined || req.query.paginated === 'true';
+}
+
+function sendMutationError(res: Response, error: unknown, duplicateMessage: string): void {
+  const err = error as { code?: number; status?: number; message?: string };
+  if (err?.code === 11000 || err?.status === 409) {
+    res.status(409).json({ message: duplicateMessage });
+    return;
+  }
+  res.status(400).json({ message: err?.message || 'Unable to save record.' });
+}
+
 // ---------------- Dashboard Stats ----------------
 export async function getDashboardStats(_req: Request, res: Response): Promise<void> {
-  const [enquiries, services, blogs, portfolio, testimonials, pricing] = await Promise.all([
-    db.listEnquiries(),
-    db.listServices(true),
-    db.listBlogs(true),
-    db.listPortfolio(true),
-    db.listTestimonials(true),
-    db.listPricing(true),
-  ]);
-
-  res.json({
-    totalEnquiries: enquiries.length,
-    newEnquiries: enquiries.filter((e) => e.status === 'New').length,
-    totalServices: services.length,
-    totalBlogs: blogs.length,
-    totalPortfolio: portfolio.length,
-    totalTestimonials: testimonials.length,
-    totalPricingPackages: pricing.length,
-    recentEnquiries: enquiries.slice(0, 5),
-  });
+  const stats = await db.getDashboardStats();
+  res.json(stats);
 }
 
 // ---------------- Services ----------------
 export async function listServices(req: AuthenticatedRequest, res: Response): Promise<void> {
   const includeInactive = req.query.all === 'true' && (await isVerifiedAdminRequest(req));
+  if (includeInactive) {
+    setNoStoreHeaders(res);
+  } else {
+    setPublicCacheHeaders(res);
+  }
+  if (wantsPagination(req)) {
+    const result = await db.listServicesPaginated(includeInactive, {
+      page: Number(req.query.page) || 1,
+      limit: Number(req.query.limit) || 20,
+      search: typeof req.query.search === 'string' ? req.query.search : '',
+      status: typeof req.query.status === 'string' ? req.query.status : '',
+    });
+    res.json(result);
+    return;
+  }
   const items = await db.listServices(includeInactive);
   res.json(items);
 }
@@ -91,7 +107,7 @@ export async function createService(req: Request, res: Response): Promise<void> 
     });
     res.status(201).json(created);
   } catch (error) {
-    res.status(400).json({ message: (error as Error).message });
+    sendMutationError(res, error, 'A service with this slug already exists.');
   }
 }
 
@@ -131,7 +147,7 @@ export async function updateService(req: Request, res: Response): Promise<void> 
     }
     res.json(updated);
   } catch (error) {
-    res.status(400).json({ message: (error as Error).message });
+    sendMutationError(res, error, 'A service with this slug already exists.');
   }
 }
 
@@ -147,6 +163,21 @@ export async function deleteService(req: Request, res: Response): Promise<void> 
 // ---------------- Pricing ----------------
 export async function listPricing(req: Request, res: Response): Promise<void> {
   const includeInactive = req.query.all === 'true' && (await isVerifiedAdminRequest(req));
+  if (includeInactive) {
+    setNoStoreHeaders(res);
+  } else {
+    setPublicCacheHeaders(res);
+  }
+  if (wantsPagination(req)) {
+    const result = await db.listPricingPaginated(includeInactive, {
+      page: Number(req.query.page) || 1,
+      limit: Number(req.query.limit) || 20,
+      search: typeof req.query.search === 'string' ? req.query.search : '',
+      status: typeof req.query.status === 'string' ? req.query.status : '',
+    });
+    res.json(result);
+    return;
+  }
   const items = await db.listPricing(includeInactive);
   res.json(items);
 }
@@ -222,6 +253,21 @@ export async function deletePricing(req: Request, res: Response): Promise<void> 
 // ---------------- Blogs ----------------
 export async function listBlogs(req: Request, res: Response): Promise<void> {
   const includeDrafts = req.query.all === 'true' && (await isVerifiedAdminRequest(req));
+  if (includeDrafts) {
+    setNoStoreHeaders(res);
+  } else {
+    setPublicCacheHeaders(res);
+  }
+  if (wantsPagination(req)) {
+    const result = await db.listBlogsPaginated(includeDrafts, {
+      page: Number(req.query.page) || 1,
+      limit: Number(req.query.limit) || 20,
+      search: typeof req.query.search === 'string' ? req.query.search : '',
+      status: typeof req.query.status === 'string' ? req.query.status : '',
+    });
+    res.json(result);
+    return;
+  }
   const items = await db.listBlogs(includeDrafts);
   res.json(items);
 }
@@ -253,6 +299,12 @@ export async function createBlog(req: Request, res: Response): Promise<void> {
     return;
   }
 
+  const parsedDate = parseOptionalIsoDate(req.body.publishedAt);
+  if (!parsedDate.ok) {
+    res.status(400).json({ message: parsedDate.error });
+    return;
+  }
+
   try {
     const created = await db.createBlog({
       title,
@@ -264,7 +316,7 @@ export async function createBlog(req: Request, res: Response): Promise<void> {
       category,
       tags: cleanArray(req.body.tags),
       status: req.body.status === 'draft' ? 'draft' : 'published',
-      publishedAt: req.body.publishedAt ? new Date(req.body.publishedAt).toISOString() : new Date().toISOString(),
+      publishedAt: parsedDate.iso || new Date().toISOString(),
       seo: {
         metaTitle: sanitizeString(req.body.seo?.metaTitle, 140),
         metaDescription: sanitizeString(req.body.seo?.metaDescription, 300),
@@ -273,7 +325,7 @@ export async function createBlog(req: Request, res: Response): Promise<void> {
     });
     res.status(201).json(created);
   } catch (error) {
-    res.status(400).json({ message: (error as Error).message });
+    sendMutationError(res, error, 'A blog article with this slug already exists.');
   }
 }
 
@@ -295,7 +347,14 @@ export async function updateBlog(req: Request, res: Response): Promise<void> {
   if (req.body.category !== undefined) patch.category = sanitizeString(req.body.category, 60);
   if (req.body.tags !== undefined) patch.tags = cleanArray(req.body.tags);
   if (req.body.status !== undefined) patch.status = req.body.status === 'draft' ? 'draft' : 'published';
-  if (req.body.publishedAt !== undefined) patch.publishedAt = new Date(req.body.publishedAt).toISOString();
+  if (req.body.publishedAt !== undefined) {
+    const parsedDate = parseOptionalIsoDate(req.body.publishedAt);
+    if (!parsedDate.ok) {
+      res.status(400).json({ message: parsedDate.error });
+      return;
+    }
+    if (parsedDate.iso) patch.publishedAt = parsedDate.iso;
+  }
   if (req.body.seo !== undefined) {
     patch.seo = {
       metaTitle: sanitizeString(req.body.seo?.metaTitle, 140),
@@ -312,7 +371,7 @@ export async function updateBlog(req: Request, res: Response): Promise<void> {
     }
     res.json(updated);
   } catch (error) {
-    res.status(400).json({ message: (error as Error).message });
+    sendMutationError(res, error, 'A blog article with this slug already exists.');
   }
 }
 
@@ -328,6 +387,21 @@ export async function deleteBlog(req: Request, res: Response): Promise<void> {
 // ---------------- Portfolio ----------------
 export async function listPortfolio(req: Request, res: Response): Promise<void> {
   const includeInactive = req.query.all === 'true' && (await isVerifiedAdminRequest(req));
+  if (includeInactive) {
+    setNoStoreHeaders(res);
+  } else {
+    setPublicCacheHeaders(res);
+  }
+  if (wantsPagination(req)) {
+    const result = await db.listPortfolioPaginated(includeInactive, {
+      page: Number(req.query.page) || 1,
+      limit: Number(req.query.limit) || 20,
+      search: typeof req.query.search === 'string' ? req.query.search : '',
+      status: typeof req.query.status === 'string' ? req.query.status : '',
+    });
+    res.json(result);
+    return;
+  }
   const items = await db.listPortfolio(includeInactive);
   res.json(items);
 }
@@ -375,7 +449,7 @@ export async function createPortfolio(req: Request, res: Response): Promise<void
     });
     res.status(201).json(created);
   } catch (error) {
-    res.status(400).json({ message: (error as Error).message });
+    sendMutationError(res, error, 'A portfolio project with this slug already exists.');
   }
 }
 
@@ -416,7 +490,7 @@ export async function updatePortfolio(req: Request, res: Response): Promise<void
     }
     res.json(updated);
   } catch (error) {
-    res.status(400).json({ message: (error as Error).message });
+    sendMutationError(res, error, 'A portfolio project with this slug already exists.');
   }
 }
 
@@ -432,6 +506,21 @@ export async function deletePortfolio(req: Request, res: Response): Promise<void
 // ---------------- Testimonials ----------------
 export async function listTestimonials(req: Request, res: Response): Promise<void> {
   const includeInactive = req.query.all === 'true' && (await isVerifiedAdminRequest(req));
+  if (includeInactive) {
+    setNoStoreHeaders(res);
+  } else {
+    setPublicCacheHeaders(res);
+  }
+  if (wantsPagination(req)) {
+    const result = await db.listTestimonialsPaginated(includeInactive, {
+      page: Number(req.query.page) || 1,
+      limit: Number(req.query.limit) || 20,
+      search: typeof req.query.search === 'string' ? req.query.search : '',
+      status: typeof req.query.status === 'string' ? req.query.status : '',
+    });
+    res.json(result);
+    return;
+  }
   const items = await db.listTestimonials(includeInactive);
   res.json(items);
 }
@@ -501,6 +590,7 @@ export async function deleteTestimonial(req: Request, res: Response): Promise<vo
 
 // ---------------- Website Settings ----------------
 export async function getSettings(_req: Request, res: Response): Promise<void> {
+  setPublicCacheHeaders(res);
   const settings = await db.getSettings();
   res.json(settings);
 }
@@ -532,43 +622,59 @@ export async function updateSettings(req: Request, res: Response): Promise<void>
     patch.footerDescription = sanitizeString(req.body.footerDescription, 600);
   }
   if (req.body.socialLinks && typeof req.body.socialLinks === 'object') {
-    const fb = sanitizeString(req.body.socialLinks.facebook, 400);
-    const ig = sanitizeString(req.body.socialLinks.instagram, 400);
-    const yt = sanitizeString(req.body.socialLinks.youtube, 400);
-    if (!isSafeMediaOrLinkUrl(fb) || !isSafeMediaOrLinkUrl(ig) || !isSafeMediaOrLinkUrl(yt)) {
-      res.status(400).json({ message: 'Invalid social profile URL.' });
-      return;
+    const sl: Record<string, string> = {};
+    for (const key of ['facebook', 'instagram', 'youtube'] as const) {
+      if (req.body.socialLinks[key] !== undefined) {
+        const val = sanitizeString(req.body.socialLinks[key], 400);
+        if (!isSafeMediaOrLinkUrl(val)) {
+          res.status(400).json({ message: 'Invalid social profile URL.' });
+          return;
+        }
+        sl[key] = val;
+      }
     }
-    patch.socialLinks = { facebook: fb, instagram: ig, youtube: yt };
+    if (Object.keys(sl).length > 0) patch.socialLinks = sl;
   }
   if (req.body.homepageContent && typeof req.body.homepageContent === 'object') {
     const hc = req.body.homepageContent;
-    patch.homepageContent = {
-      heroTitle: sanitizeString(hc.heroTitle, 200),
-      heroSubtitle: sanitizeString(hc.heroSubtitle, 600),
-      heroImage: isSafeMediaOrLinkUrl(sanitizeString(hc.heroImage, 500))
-        ? sanitizeString(hc.heroImage, 500)
-        : '',
-      aboutHeading: sanitizeString(hc.aboutHeading, 150),
-      aboutDescription: sanitizeString(hc.aboutDescription, 1200),
-      aboutMission: sanitizeString(hc.aboutMission, 800),
-      aboutVision: sanitizeString(hc.aboutVision, 800),
-      aboutImage: isSafeMediaOrLinkUrl(sanitizeString(hc.aboutImage, 500))
-        ? sanitizeString(hc.aboutImage, 500)
-        : '',
-      ctaHeading: sanitizeString(hc.ctaHeading, 200),
-      ctaDescription: sanitizeString(hc.ctaDescription, 500),
-    };
+    const hp: Record<string, string> = {};
+    if (hc.heroTitle !== undefined) hp.heroTitle = sanitizeString(hc.heroTitle, 200);
+    if (hc.heroSubtitle !== undefined) hp.heroSubtitle = sanitizeString(hc.heroSubtitle, 600);
+    if (hc.heroImage !== undefined) {
+      const heroImage = sanitizeString(hc.heroImage, 500);
+      if (!isSafeMediaOrLinkUrl(heroImage)) {
+        res.status(400).json({ message: 'Invalid hero image URL.' });
+        return;
+      }
+      hp.heroImage = heroImage;
+    }
+    if (hc.aboutHeading !== undefined) hp.aboutHeading = sanitizeString(hc.aboutHeading, 150);
+    if (hc.aboutDescription !== undefined) hp.aboutDescription = sanitizeString(hc.aboutDescription, 1200);
+    if (hc.aboutMission !== undefined) hp.aboutMission = sanitizeString(hc.aboutMission, 800);
+    if (hc.aboutVision !== undefined) hp.aboutVision = sanitizeString(hc.aboutVision, 800);
+    if (hc.aboutImage !== undefined) {
+      const aboutImage = sanitizeString(hc.aboutImage, 500);
+      if (!isSafeMediaOrLinkUrl(aboutImage)) {
+        res.status(400).json({ message: 'Invalid about image URL.' });
+        return;
+      }
+      hp.aboutImage = aboutImage;
+    }
+    if (hc.ctaHeading !== undefined) hp.ctaHeading = sanitizeString(hc.ctaHeading, 200);
+    if (hc.ctaDescription !== undefined) hp.ctaDescription = sanitizeString(hc.ctaDescription, 500);
+    if (Object.keys(hp).length > 0) patch.homepageContent = hp;
   }
   if (req.body.seoSettings && typeof req.body.seoSettings === 'object') {
     const sc = req.body.seoSettings;
-    patch.seoSettings = {
-      defaultTitle: sanitizeString(sc.defaultTitle, 160),
-      defaultDescription: sanitizeString(sc.defaultDescription, 320),
-      keywords: sanitizeString(sc.keywords, 500),
-      googleAnalyticsId: sanitizeString(sc.googleAnalyticsId, 40),
-      googleSearchConsoleTag: sanitizeString(sc.googleSearchConsoleTag, 200),
-    };
+    const seo: Record<string, string> = {};
+    if (sc.defaultTitle !== undefined) seo.defaultTitle = sanitizeString(sc.defaultTitle, 160);
+    if (sc.defaultDescription !== undefined) seo.defaultDescription = sanitizeString(sc.defaultDescription, 320);
+    if (sc.keywords !== undefined) seo.keywords = sanitizeString(sc.keywords, 500);
+    if (sc.googleAnalyticsId !== undefined) seo.googleAnalyticsId = sanitizeString(sc.googleAnalyticsId, 40);
+    if (sc.googleSearchConsoleTag !== undefined) {
+      seo.googleSearchConsoleTag = sanitizeString(sc.googleSearchConsoleTag, 200);
+    }
+    if (Object.keys(seo).length > 0) patch.seoSettings = seo;
   }
 
   const updated = await db.updateSettings(patch);

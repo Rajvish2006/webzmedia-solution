@@ -1,10 +1,8 @@
-import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import mongoose from 'mongoose';
-import { env } from '../config/env.js';
 import {
   AdminModel,
   BlogModel,
@@ -108,9 +106,6 @@ export async function ensureSeeded(): Promise<void> {
       await WebsiteSettingsModel.create(settingsPayload);
     }
 
-    await ServiceModel.deleteMany({ slug: 'video-editing-colour-grading' });
-    await PricingModel.deleteMany({ category: 'Video & Colour Grading' });
-
     const existingServices = await ServiceModel.find({}, { slug: 1 }).lean();
     const existingSlugs = new Set(existingServices.map((s) => String((s as { slug?: string }).slug || '').toLowerCase()));
     const missingServices = initialServices.filter((s) => !existingSlugs.has(s.slug.toLowerCase()));
@@ -152,16 +147,6 @@ export async function ensureSeeded(): Promise<void> {
 
   const store = readLocalStore();
   let changed = false;
-  const filteredServices = store.services.filter((s) => s.slug !== 'video-editing-colour-grading');
-  if (filteredServices.length !== store.services.length) {
-    store.services = filteredServices;
-    changed = true;
-  }
-  const filteredPricing = store.pricing.filter((p) => p.category !== 'Video & Colour Grading');
-  if (filteredPricing.length !== store.pricing.length) {
-    store.pricing = filteredPricing;
-    changed = true;
-  }
   const localSlugs = new Set(store.services.map((s) => s.slug.toLowerCase()));
   for (const srv of initialServices) {
     if (!localSlugs.has(srv.slug.toLowerCase())) {
@@ -181,44 +166,52 @@ export async function ensureSeeded(): Promise<void> {
   }
 }
 
-const DEFAULT_ADMIN_SEED = {
-  name: 'Webz Administrator',
-  email: 'webzmedia@gmail.com',
-  passwordHash: '$2b$12$cywiPMOFslDf4NGfm9mPKulPoRUFFY7E8QdzW1OgBrP4pjcCDol5a',
-  seedTag: 'webzmedia-seed-v1',
-};
+export interface PaginationOptions {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: string;
+}
 
-async function seedPrimaryCloudAdmin(): Promise<void> {
-  const existing = await db.findPrimaryAdmin();
+export interface PaginatedResult<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
 
-  if (!existing) {
-    await db.createAdmin({
-      name: DEFAULT_ADMIN_SEED.name,
-      email: DEFAULT_ADMIN_SEED.email,
-      password: DEFAULT_ADMIN_SEED.passwordHash,
-      role: 'super_admin',
-      seededTag: DEFAULT_ADMIN_SEED.seedTag,
-      resetTokenHash: null,
-      resetTokenExpiresAt: null,
-    });
-    return;
-  }
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
-  if (existing.seededTag !== DEFAULT_ADMIN_SEED.seedTag) {
-    await db.updateAdmin(existing.id, {
-      name: existing.name || DEFAULT_ADMIN_SEED.name,
-      email: DEFAULT_ADMIN_SEED.email,
-      password: DEFAULT_ADMIN_SEED.passwordHash,
-      seededTag: DEFAULT_ADMIN_SEED.seedTag,
-      resetTokenHash: null,
-      resetTokenExpiresAt: null,
-    });
-  }
+function normalizePagination(opts: PaginationOptions): { page: number; limit: number; skip: number } {
+  const page = Math.max(1, Math.floor(Number(opts.page) || 1));
+  const limit = Math.min(100, Math.max(1, Math.floor(Number(opts.limit) || 20)));
+  return { page, limit, skip: (page - 1) * limit };
+}
+
+function paginateArray<T>(items: T[], opts: PaginationOptions): PaginatedResult<T> {
+  const { page, limit, skip } = normalizePagination(opts);
+  const total = items.length;
+  return {
+    items: items.slice(skip, skip + limit),
+    total,
+    page,
+    limit,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+  };
+}
+
+function createConflictError(message: string): Error & { code: number; status: number } {
+  const err = new Error(message) as Error & { code: number; status: number };
+  err.code = 11000;
+  err.status = 409;
+  return err;
 }
 
 export async function ensureCloudSeeded(): Promise<void> {
   await ensureSeeded();
-  await seedPrimaryCloudAdmin();
 }
 
 export const db = {
@@ -298,11 +291,71 @@ export const db = {
     return store.admins[index];
   },
 
+  // ---------------- Dashboard Stats ----------------
+  async getDashboardStats(): Promise<{
+    totalEnquiries: number;
+    newEnquiries: number;
+    totalServices: number;
+    totalBlogs: number;
+    totalPortfolio: number;
+    totalTestimonials: number;
+    totalPricingPackages: number;
+    recentEnquiries: EnquiryRecord[];
+  }> {
+    if (isMongoConnected()) {
+      const [
+        totalEnquiries,
+        newEnquiries,
+        totalServices,
+        totalBlogs,
+        totalPortfolio,
+        totalTestimonials,
+        totalPricingPackages,
+        recentDocs,
+      ] = await Promise.all([
+        EnquiryModel.countDocuments(),
+        EnquiryModel.countDocuments({ status: 'New' }),
+        ServiceModel.countDocuments(),
+        BlogModel.countDocuments(),
+        PortfolioModel.countDocuments(),
+        TestimonialModel.countDocuments(),
+        PricingModel.countDocuments(),
+        EnquiryModel.find().sort({ createdAt: -1 }).limit(5).lean(),
+      ]);
+
+      return {
+        totalEnquiries,
+        newEnquiries,
+        totalServices,
+        totalBlogs,
+        totalPortfolio,
+        totalTestimonials,
+        totalPricingPackages,
+        recentEnquiries: recentDocs.map((d) => mapDoc<EnquiryRecord>(d)),
+      };
+    }
+
+    const store = readLocalStore();
+    const sortedEnquiries = [...store.enquiries].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    return {
+      totalEnquiries: sortedEnquiries.length,
+      newEnquiries: sortedEnquiries.filter((e) => e.status === 'New').length,
+      totalServices: store.services.length,
+      totalBlogs: store.blogs.length,
+      totalPortfolio: store.portfolio.length,
+      totalTestimonials: store.testimonials.length,
+      totalPricingPackages: store.pricing.length,
+      recentEnquiries: sortedEnquiries.slice(0, 5),
+    };
+  },
+
   // ---------------- Services ----------------
   async listServices(includeInactive = false): Promise<ServiceRecord[]> {
     if (isMongoConnected()) {
       const filter = includeInactive ? {} : { status: 'active' };
-      const docs = await ServiceModel.find(filter).sort({ order: 1, createdAt: 1 });
+      const docs = await ServiceModel.find(filter).sort({ order: 1, createdAt: 1 }).lean();
       return docs.map((d) => mapDoc<ServiceRecord>(d));
     }
     const items = readLocalStore().services;
@@ -311,9 +364,59 @@ export const db = {
       .sort((a, b) => a.order - b.order);
   },
 
+  async listServicesPaginated(
+    includeInactive: boolean,
+    opts: PaginationOptions
+  ): Promise<PaginatedResult<ServiceRecord>> {
+    const { page, limit, skip } = normalizePagination(opts);
+    const search = (opts.search || '').trim();
+    const statusFilter = (opts.status || '').trim();
+    if (isMongoConnected()) {
+      const filter: Record<string, unknown> = {};
+      if (!includeInactive) {
+        filter.status = 'active';
+      } else if (statusFilter === 'active' || statusFilter === 'inactive') {
+        filter.status = statusFilter;
+      }
+      if (search) {
+        const re = new RegExp(escapeRegex(search), 'i');
+        filter.$or = [{ title: re }, { slug: re }, { shortDescription: re }];
+      }
+      const [total, docs] = await Promise.all([
+        ServiceModel.countDocuments(filter),
+        ServiceModel.find(filter).sort({ order: 1, createdAt: 1 }).skip(skip).limit(limit).lean(),
+      ]);
+      return {
+        items: docs.map((d) => mapDoc<ServiceRecord>(d)),
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      };
+    }
+    const q = search.toLowerCase();
+    const filtered = readLocalStore()
+      .services.filter((s) => {
+        if (!includeInactive && s.status !== 'active') return false;
+        if (includeInactive && (statusFilter === 'active' || statusFilter === 'inactive') && s.status !== statusFilter) {
+          return false;
+        }
+        if (q) {
+          return (
+            s.title.toLowerCase().includes(q) ||
+            s.slug.toLowerCase().includes(q) ||
+            s.shortDescription.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => a.order - b.order);
+    return paginateArray(filtered, opts);
+  },
+
   async findServiceBySlug(slug: string): Promise<ServiceRecord | null> {
     if (isMongoConnected()) {
-      const doc = await ServiceModel.findOne({ slug: slug.toLowerCase() });
+      const doc = await ServiceModel.findOne({ slug: slug.toLowerCase() }).lean();
       return doc ? mapDoc<ServiceRecord>(doc) : null;
     }
     return readLocalStore().services.find((s) => s.slug.toLowerCase() === slug.toLowerCase()) || null;
@@ -326,7 +429,7 @@ export const db = {
     }
     const store = readLocalStore();
     if (store.services.some((s) => s.slug === payload.slug)) {
-      throw new Error('A service with this slug already exists.');
+      throw createConflictError('A service with this slug already exists.');
     }
     const now = new Date().toISOString();
     const record: ServiceRecord = { ...payload, id: generateId('srv'), createdAt: now, updatedAt: now };
@@ -345,7 +448,7 @@ export const db = {
     const index = store.services.findIndex((s) => s.id === id);
     if (index === -1) return null;
     if (patch.slug && store.services.some((s) => s.slug === patch.slug && s.id !== id)) {
-      throw new Error('A service with this slug already exists.');
+      throw createConflictError('A service with this slug already exists.');
     }
     store.services[index] = { ...store.services[index], ...patch, updatedAt: new Date().toISOString() };
     writeLocalStore(store);
@@ -370,12 +473,62 @@ export const db = {
   async listPricing(includeInactive = false): Promise<PricingRecord[]> {
     if (isMongoConnected()) {
       const filter = includeInactive ? {} : { status: 'active' };
-      const docs = await PricingModel.find(filter).sort({ order: 1, createdAt: 1 });
+      const docs = await PricingModel.find(filter).sort({ order: 1, createdAt: 1 }).lean();
       return docs.map((d) => mapDoc<PricingRecord>(d));
     }
     return readLocalStore()
       .pricing.filter((p) => includeInactive || p.status === 'active')
       .sort((a, b) => a.order - b.order);
+  },
+
+  async listPricingPaginated(
+    includeInactive: boolean,
+    opts: PaginationOptions
+  ): Promise<PaginatedResult<PricingRecord>> {
+    const { page, limit, skip } = normalizePagination(opts);
+    const search = (opts.search || '').trim();
+    const statusFilter = (opts.status || '').trim();
+    if (isMongoConnected()) {
+      const filter: Record<string, unknown> = {};
+      if (!includeInactive) {
+        filter.status = 'active';
+      } else if (statusFilter === 'active' || statusFilter === 'inactive') {
+        filter.status = statusFilter;
+      }
+      if (search) {
+        const re = new RegExp(escapeRegex(search), 'i');
+        filter.$or = [{ title: re }, { category: re }, { description: re }];
+      }
+      const [total, docs] = await Promise.all([
+        PricingModel.countDocuments(filter),
+        PricingModel.find(filter).sort({ order: 1, createdAt: 1 }).skip(skip).limit(limit).lean(),
+      ]);
+      return {
+        items: docs.map((d) => mapDoc<PricingRecord>(d)),
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      };
+    }
+    const q = search.toLowerCase();
+    const filtered = readLocalStore()
+      .pricing.filter((p) => {
+        if (!includeInactive && p.status !== 'active') return false;
+        if (includeInactive && (statusFilter === 'active' || statusFilter === 'inactive') && p.status !== statusFilter) {
+          return false;
+        }
+        if (q) {
+          return (
+            p.title.toLowerCase().includes(q) ||
+            p.category.toLowerCase().includes(q) ||
+            p.description.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => a.order - b.order);
+    return paginateArray(filtered, opts);
   },
 
   async createPricing(payload: Omit<PricingRecord, 'id' | 'createdAt' | 'updatedAt'>): Promise<PricingRecord> {
@@ -422,12 +575,56 @@ export const db = {
   // ---------------- Enquiries ----------------
   async listEnquiries(): Promise<EnquiryRecord[]> {
     if (isMongoConnected()) {
-      const docs = await EnquiryModel.find().sort({ createdAt: -1 });
+      const docs = await EnquiryModel.find().sort({ createdAt: -1 }).lean();
       return docs.map((d) => mapDoc<EnquiryRecord>(d));
     }
     return [...readLocalStore().enquiries].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
+  },
+
+  async listEnquiriesPaginated(opts: PaginationOptions): Promise<PaginatedResult<EnquiryRecord>> {
+    const { page, limit, skip } = normalizePagination(opts);
+    const search = (opts.search || '').trim();
+    const statusFilter = (opts.status || '').trim();
+    if (isMongoConnected()) {
+      const filter: Record<string, unknown> = {};
+      if (statusFilter && ['New', 'Contacted', 'In Progress', 'Converted', 'Rejected'].includes(statusFilter)) {
+        filter.status = statusFilter;
+      }
+      if (search) {
+        const re = new RegExp(escapeRegex(search), 'i');
+        filter.$or = [{ name: re }, { email: re }, { service: re }, { enquiryCode: re }, { company: re }];
+      }
+      const [total, docs] = await Promise.all([
+        EnquiryModel.countDocuments(filter),
+        EnquiryModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      ]);
+      return {
+        items: docs.map((d) => mapDoc<EnquiryRecord>(d)),
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      };
+    }
+    const q = search.toLowerCase();
+    const filtered = [...readLocalStore().enquiries]
+      .filter((e) => {
+        if (statusFilter && e.status !== statusFilter) return false;
+        if (q) {
+          return (
+            e.name.toLowerCase().includes(q) ||
+            e.email.toLowerCase().includes(q) ||
+            e.service.toLowerCase().includes(q) ||
+            e.enquiryCode.toLowerCase().includes(q) ||
+            (e.company || '').toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return paginateArray(filtered, opts);
   },
 
   async findEnquiryById(id: string): Promise<EnquiryRecord | null> {
@@ -484,7 +681,7 @@ export const db = {
   async listBlogs(includeDrafts = false): Promise<BlogRecord[]> {
     if (isMongoConnected()) {
       const filter = includeDrafts ? {} : { status: 'published' };
-      const docs = await BlogModel.find(filter).sort({ publishedAt: -1, createdAt: -1 });
+      const docs = await BlogModel.find(filter).sort({ publishedAt: -1, createdAt: -1 }).lean();
       return docs.map((d) => mapDoc<BlogRecord>(d));
     }
     return readLocalStore()
@@ -492,9 +689,60 @@ export const db = {
       .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
   },
 
+  async listBlogsPaginated(
+    includeDrafts: boolean,
+    opts: PaginationOptions
+  ): Promise<PaginatedResult<BlogRecord>> {
+    const { page, limit, skip } = normalizePagination(opts);
+    const search = (opts.search || '').trim();
+    const statusFilter = (opts.status || '').trim();
+    if (isMongoConnected()) {
+      const filter: Record<string, unknown> = {};
+      if (!includeDrafts) {
+        filter.status = 'published';
+      } else if (statusFilter === 'published' || statusFilter === 'draft') {
+        filter.status = statusFilter;
+      }
+      if (search) {
+        const re = new RegExp(escapeRegex(search), 'i');
+        filter.$or = [{ title: re }, { slug: re }, { category: re }, { excerpt: re }];
+      }
+      const [total, docs] = await Promise.all([
+        BlogModel.countDocuments(filter),
+        BlogModel.find(filter).sort({ publishedAt: -1, createdAt: -1 }).skip(skip).limit(limit).lean(),
+      ]);
+      return {
+        items: docs.map((d) => mapDoc<BlogRecord>(d)),
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      };
+    }
+    const q = search.toLowerCase();
+    const filtered = readLocalStore()
+      .blogs.filter((b) => {
+        if (!includeDrafts && b.status !== 'published') return false;
+        if (includeDrafts && (statusFilter === 'published' || statusFilter === 'draft') && b.status !== statusFilter) {
+          return false;
+        }
+        if (q) {
+          return (
+            b.title.toLowerCase().includes(q) ||
+            b.slug.toLowerCase().includes(q) ||
+            b.category.toLowerCase().includes(q) ||
+            b.excerpt.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+    return paginateArray(filtered, opts);
+  },
+
   async findBlogBySlug(slug: string): Promise<BlogRecord | null> {
     if (isMongoConnected()) {
-      const doc = await BlogModel.findOne({ slug: slug.toLowerCase() });
+      const doc = await BlogModel.findOne({ slug: slug.toLowerCase() }).lean();
       return doc ? mapDoc<BlogRecord>(doc) : null;
     }
     return readLocalStore().blogs.find((b) => b.slug.toLowerCase() === slug.toLowerCase()) || null;
@@ -507,7 +755,7 @@ export const db = {
     }
     const store = readLocalStore();
     if (store.blogs.some((b) => b.slug === payload.slug)) {
-      throw new Error('A blog article with this slug already exists.');
+      throw createConflictError('A blog article with this slug already exists.');
     }
     const now = new Date().toISOString();
     const record: BlogRecord = { ...payload, id: generateId('blg'), createdAt: now, updatedAt: now };
@@ -526,7 +774,7 @@ export const db = {
     const index = store.blogs.findIndex((b) => b.id === id);
     if (index === -1) return null;
     if (patch.slug && store.blogs.some((b) => b.slug === patch.slug && b.id !== id)) {
-      throw new Error('A blog article with this slug already exists.');
+      throw createConflictError('A blog article with this slug already exists.');
     }
     store.blogs[index] = { ...store.blogs[index], ...patch, updatedAt: new Date().toISOString() };
     writeLocalStore(store);
@@ -551,15 +799,64 @@ export const db = {
   async listPortfolio(includeInactive = false): Promise<PortfolioRecord[]> {
     if (isMongoConnected()) {
       const filter = includeInactive ? {} : { status: 'active' };
-      const docs = await PortfolioModel.find(filter).sort({ createdAt: -1 });
+      const docs = await PortfolioModel.find(filter).sort({ createdAt: -1 }).lean();
       return docs.map((d) => mapDoc<PortfolioRecord>(d));
     }
     return readLocalStore().portfolio.filter((p) => includeInactive || p.status === 'active');
   },
 
+  async listPortfolioPaginated(
+    includeInactive: boolean,
+    opts: PaginationOptions
+  ): Promise<PaginatedResult<PortfolioRecord>> {
+    const { page, limit, skip } = normalizePagination(opts);
+    const search = (opts.search || '').trim();
+    const statusFilter = (opts.status || '').trim();
+    if (isMongoConnected()) {
+      const filter: Record<string, unknown> = {};
+      if (!includeInactive) {
+        filter.status = 'active';
+      } else if (statusFilter === 'active' || statusFilter === 'inactive') {
+        filter.status = statusFilter;
+      }
+      if (search) {
+        const re = new RegExp(escapeRegex(search), 'i');
+        filter.$or = [{ title: re }, { slug: re }, { category: re }, { clientName: re }];
+      }
+      const [total, docs] = await Promise.all([
+        PortfolioModel.countDocuments(filter),
+        PortfolioModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      ]);
+      return {
+        items: docs.map((d) => mapDoc<PortfolioRecord>(d)),
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      };
+    }
+    const q = search.toLowerCase();
+    const filtered = readLocalStore().portfolio.filter((p) => {
+      if (!includeInactive && p.status !== 'active') return false;
+      if (includeInactive && (statusFilter === 'active' || statusFilter === 'inactive') && p.status !== statusFilter) {
+        return false;
+      }
+      if (q) {
+        return (
+          p.title.toLowerCase().includes(q) ||
+          p.slug.toLowerCase().includes(q) ||
+          p.category.toLowerCase().includes(q) ||
+          (p.clientName || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+    return paginateArray(filtered, opts);
+  },
+
   async findPortfolioBySlug(slug: string): Promise<PortfolioRecord | null> {
     if (isMongoConnected()) {
-      const doc = await PortfolioModel.findOne({ slug: slug.toLowerCase() });
+      const doc = await PortfolioModel.findOne({ slug: slug.toLowerCase() }).lean();
       return doc ? mapDoc<PortfolioRecord>(doc) : null;
     }
     return readLocalStore().portfolio.find((p) => p.slug.toLowerCase() === slug.toLowerCase()) || null;
@@ -572,7 +869,7 @@ export const db = {
     }
     const store = readLocalStore();
     if (store.portfolio.some((p) => p.slug === payload.slug)) {
-      throw new Error('A portfolio project with this slug already exists.');
+      throw createConflictError('A portfolio project with this slug already exists.');
     }
     const now = new Date().toISOString();
     const record: PortfolioRecord = { ...payload, id: generateId('pf'), createdAt: now, updatedAt: now };
@@ -591,7 +888,7 @@ export const db = {
     const index = store.portfolio.findIndex((p) => p.id === id);
     if (index === -1) return null;
     if (patch.slug && store.portfolio.some((p) => p.slug === patch.slug && p.id !== id)) {
-      throw new Error('A portfolio project with this slug already exists.');
+      throw createConflictError('A portfolio project with this slug already exists.');
     }
     store.portfolio[index] = { ...store.portfolio[index], ...patch, updatedAt: new Date().toISOString() };
     writeLocalStore(store);
@@ -616,10 +913,58 @@ export const db = {
   async listTestimonials(includeInactive = false): Promise<TestimonialRecord[]> {
     if (isMongoConnected()) {
       const filter = includeInactive ? {} : { status: 'active' };
-      const docs = await TestimonialModel.find(filter).sort({ createdAt: -1 });
+      const docs = await TestimonialModel.find(filter).sort({ createdAt: -1 }).lean();
       return docs.map((d) => mapDoc<TestimonialRecord>(d));
     }
     return readLocalStore().testimonials.filter((t) => includeInactive || t.status === 'active');
+  },
+
+  async listTestimonialsPaginated(
+    includeInactive: boolean,
+    opts: PaginationOptions
+  ): Promise<PaginatedResult<TestimonialRecord>> {
+    const { page, limit, skip } = normalizePagination(opts);
+    const search = (opts.search || '').trim();
+    const statusFilter = (opts.status || '').trim();
+    if (isMongoConnected()) {
+      const filter: Record<string, unknown> = {};
+      if (!includeInactive) {
+        filter.status = 'active';
+      } else if (statusFilter === 'active' || statusFilter === 'inactive') {
+        filter.status = statusFilter;
+      }
+      if (search) {
+        const re = new RegExp(escapeRegex(search), 'i');
+        filter.$or = [{ customerName: re }, { companyName: re }, { review: re }];
+      }
+      const [total, docs] = await Promise.all([
+        TestimonialModel.countDocuments(filter),
+        TestimonialModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      ]);
+      return {
+        items: docs.map((d) => mapDoc<TestimonialRecord>(d)),
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      };
+    }
+    const q = search.toLowerCase();
+    const filtered = readLocalStore().testimonials.filter((t) => {
+      if (!includeInactive && t.status !== 'active') return false;
+      if (includeInactive && (statusFilter === 'active' || statusFilter === 'inactive') && t.status !== statusFilter) {
+        return false;
+      }
+      if (q) {
+        return (
+          t.customerName.toLowerCase().includes(q) ||
+          t.companyName.toLowerCase().includes(q) ||
+          t.review.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+    return paginateArray(filtered, opts);
   },
 
   async createTestimonial(
@@ -677,16 +1022,52 @@ export const db = {
     return readLocalStore().settings;
   },
 
-  async updateSettings(patch: Partial<WebsiteSettingsRecord>): Promise<WebsiteSettingsRecord> {
+  async updateSettings(patch: Record<string, unknown>): Promise<WebsiteSettingsRecord> {
     if (isMongoConnected()) {
       const current = await WebsiteSettingsModel.findOne();
       if (!current) {
-        const created = await WebsiteSettingsModel.create({ ...initialSettings, ...patch });
+        const { id: _i, updatedAt: _u, ...base } = initialSettings;
+        const created = await WebsiteSettingsModel.create({
+          ...base,
+          ...patch,
+          socialLinks: {
+            ...base.socialLinks,
+            ...((patch.socialLinks as Record<string, unknown>) || {}),
+          },
+          homepageContent: {
+            ...base.homepageContent,
+            ...((patch.homepageContent as Record<string, unknown>) || {}),
+          },
+          seoSettings: {
+            ...base.seoSettings,
+            ...((patch.seoSettings as Record<string, unknown>) || {}),
+          },
+        });
         return mapDoc<WebsiteSettingsRecord>(created);
       }
+
+      const $set: Record<string, unknown> = {};
+      for (const [key, val] of Object.entries(patch)) {
+        if (val === undefined) continue;
+        if (
+          (key === 'socialLinks' || key === 'homepageContent' || key === 'seoSettings') &&
+          val &&
+          typeof val === 'object' &&
+          !Array.isArray(val)
+        ) {
+          for (const [subKey, subVal] of Object.entries(val as Record<string, unknown>)) {
+            if (subVal !== undefined) {
+              $set[`${key}.${subKey}`] = subVal;
+            }
+          }
+        } else {
+          $set[key] = val;
+        }
+      }
+
       const updated = await WebsiteSettingsModel.findByIdAndUpdate(
         current._id,
-        { $set: patch },
+        { $set },
         { new: true }
       );
       return mapDoc<WebsiteSettingsRecord>(updated);
@@ -697,15 +1078,15 @@ export const db = {
       ...patch,
       socialLinks: {
         ...store.settings.socialLinks,
-        ...(patch.socialLinks || {}),
+        ...((patch.socialLinks as Partial<WebsiteSettingsRecord['socialLinks']>) || {}),
       },
       homepageContent: {
         ...store.settings.homepageContent,
-        ...(patch.homepageContent || {}),
+        ...((patch.homepageContent as Partial<WebsiteSettingsRecord['homepageContent']>) || {}),
       },
       seoSettings: {
         ...store.settings.seoSettings,
-        ...(patch.seoSettings || {}),
+        ...((patch.seoSettings as Partial<WebsiteSettingsRecord['seoSettings']>) || {}),
       },
       updatedAt: new Date().toISOString(),
     };

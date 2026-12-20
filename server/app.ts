@@ -3,7 +3,7 @@ import express, { Express, NextFunction, Request, Response } from 'express';
 import fs from 'fs';
 import helmet from 'helmet';
 import { connectDatabase } from './config/db.js';
-import { env } from './config/env.js';
+import { env, isOriginAllowed, isProductionEnvironment } from './config/env.js';
 import { sanitizeBodyMiddleware } from './middleware/auth.js';
 import { createApiRouter } from './routes/apiRoutes.js';
 import { UPLOADS_DIR } from './services/mediaService.js';
@@ -15,23 +15,63 @@ export async function createApp(): Promise<{ app: Express; dbMode: 'mongodb' | '
 
   app.set('trust proxy', 1);
 
+  const imgOrigins = [
+    "'self'",
+    'data:',
+    'blob:',
+    'https://res.cloudinary.com',
+    'https://*.google-analytics.com',
+    'https://*.googletagmanager.com',
+  ];
+  const connectOrigins = [
+    "'self'",
+    'https://www.google-analytics.com',
+    'https://region1.google-analytics.com',
+    'https://www.googletagmanager.com',
+    ...env.allowedOrigins,
+  ];
+
   app.use(
     helmet({
-      contentSecurityPolicy: false,
+      contentSecurityPolicy: isProductionEnvironment()
+        ? {
+            useDefaults: true,
+            directives: {
+              defaultSrc: ["'self'"],
+              scriptSrc: ["'self'", 'https://www.googletagmanager.com'],
+              styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+              fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+              imgSrc: imgOrigins,
+              connectSrc: connectOrigins,
+              frameSrc: ["'none'"],
+              frameAncestors: ["'self'"],
+              objectSrc: ["'none'"],
+              baseUri: ["'self'"],
+              formAction: ["'self'"],
+            },
+          }
+        : false,
       crossOriginEmbedderPolicy: false,
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     })
   );
-
-  const allowedOrigins = new Set(env.allowedOrigins);
 
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.has(origin) || env.nodeEnv !== 'production') {
+        if (!origin) {
           callback(null, true);
-        } else {
-          callback(new Error('CORS policy blocked this origin.'));
+          return;
         }
+        if (isOriginAllowed(origin)) {
+          callback(null, true);
+          return;
+        }
+        if (!isProductionEnvironment() && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(null, false);
       },
       credentials: true,
     })
@@ -48,11 +88,26 @@ export async function createApp(): Promise<{ app: Express; dbMode: 'mongodb' | '
   app.use(express.urlencoded({ extended: true, limit: '2mb' }));
   app.use(sanitizeBodyMiddleware);
 
-  // Uploaded media directory
+  // Uploaded media directory with hardened headers (raster images only; sandboxed CSP)
   if (!fs.existsSync(UPLOADS_DIR)) {
     fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   }
-  app.use(['/uploads', '/api/uploads'], express.static(UPLOADS_DIR));
+  app.use(
+    ['/uploads', '/api/uploads'],
+    express.static(UPLOADS_DIR, {
+      dotfiles: 'deny',
+      index: false,
+      maxAge: '1d',
+      setHeaders: (res, filePath) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        if (!/\.(jpg|jpeg|png|webp)$/i.test(filePath)) {
+          res.setHeader('Content-Disposition', 'attachment');
+        }
+      },
+    })
+  );
 
   // Dynamic robots.txt (available directly and via Vercel /api/robots.txt rewrite)
   app.get(['/robots.txt', '/api/robots.txt'], async (req, res) => {
@@ -87,17 +142,39 @@ export async function createApp(): Promise<{ app: Express; dbMode: 'mongodb' | '
 }
 
 export function attachErrorHandler(app: Express): void {
-  app.use((err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
-    const isDbError =
-      err.name === 'MongooseServerSelectionError' ||
-      err.name === 'MongoNetworkError' ||
-      /mongodb|topology|buffering timed out/i.test(err.message || '');
-    console.error('[Server Error]:', err.name || 'Error');
-    if (isDbError) {
-      res.status(503).json({ message: 'Database connection unavailable. Please try again shortly.' });
-      return;
+  app.use(
+    (
+      err: Error & { status?: number; code?: number },
+      _req: Request,
+      res: Response,
+      _next: NextFunction
+    ) => {
+      if (err instanceof URIError || err.name === 'URIError') {
+        res.status(400).json({ message: 'Invalid URL encoding.' });
+        return;
+      }
+      if (err.code === 11000) {
+        res.status(409).json({ message: 'A record with this unique value already exists.' });
+        return;
+      }
+      if (err.name === 'ValidationError' || err.name === 'CastError') {
+        res.status(400).json({ message: 'Invalid request data provided.' });
+        return;
+      }
+      const isDbError =
+        err.name === 'MongooseServerSelectionError' ||
+        err.name === 'MongoNetworkError' ||
+        /mongodb|topology|buffering timed out/i.test(err.message || '');
+      console.error('[Server Error]:', err.name || 'Error', err.code || '');
+      if (isDbError) {
+        res.status(503).json({ message: 'Database connection unavailable. Please try again shortly.' });
+        return;
+      }
+      const status =
+        typeof err.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
+      res
+        .status(status)
+        .json({ message: status === 500 ? 'An unexpected server error occurred.' : err.message });
     }
-    const status = typeof err.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
-    res.status(status).json({ message: status === 500 ? 'An unexpected server error occurred.' : err.message });
-  });
+  );
 }

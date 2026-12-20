@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Mail, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { Eye, Mail, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react';
 import { api, extractErrorMessage } from '../services/api';
 import { DashboardStats, Enquiry, PricingPackage, Service } from '../types';
+import { ConfirmDialog } from './ConfirmDialog';
 import { ImageUploadField } from './ImageUploadField';
 
 // ---------------- Overview Panel ----------------
@@ -120,11 +121,17 @@ const ENQUIRY_STATUSES: Enquiry['status'][] = ['New', 'Contacted', 'In Progress'
 export function EnquiriesPanel() {
   const [items, setItems] = useState<Enquiry[]>([]);
   const [filter, setFilter] = useState<string>('All');
+  const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Enquiry | null>(null);
   const [notes, setNotes] = useState('');
   const [status, setStatus] = useState<Enquiry['status']>('New');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [actionMessage, setActionMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Enquiry | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [replySubject, setReplySubject] = useState('');
   const [replyMessage, setReplyMessage] = useState('');
   const [replying, setReplying] = useState(false);
@@ -133,9 +140,11 @@ export function EnquiriesPanel() {
 
   const load = () => {
     setLoading(true);
+    setLoadError('');
     api
       .getEnquiries()
       .then(setItems)
+      .catch((err) => setLoadError(extractErrorMessage(err)))
       .finally(() => setLoading(false));
   };
 
@@ -147,6 +156,8 @@ export function EnquiriesPanel() {
     setSelected(enq);
     setStatus(enq.status);
     setNotes(enq.adminNotes || '');
+    setActionError('');
+    setActionMessage('');
     setReplySubject(`Re: ${enq.service} (${enq.enquiryCode})`);
     setReplyMessage('');
     setReplyStatus('');
@@ -157,10 +168,15 @@ export function EnquiriesPanel() {
     e.preventDefault();
     if (!selected) return;
     setSaving(true);
+    setActionError('');
+    setActionMessage('');
     try {
       const updated = await api.updateEnquiry(selected.id, { status, adminNotes: notes });
       setItems((prev) => prev.map((it) => (it.id === updated.id ? updated : it)));
       setSelected(updated);
+      setActionMessage('Enquiry updated successfully.');
+    } catch (err) {
+      setActionError(extractErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -192,25 +208,67 @@ export function EnquiriesPanel() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    await api.deleteEnquiry(id);
-    setItems((prev) => prev.filter((it) => it.id !== id));
-    if (selected?.id === id) {
-      setSelected(null);
-      setNotes('');
-      setReplySubject('');
-      setReplyMessage('');
-      setReplyStatus('');
-      setReplyError('');
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setActionError('');
+    try {
+      await api.deleteEnquiry(deleteTarget.id);
+      setItems((prev) => prev.filter((it) => it.id !== deleteTarget.id));
+      if (selected?.id === deleteTarget.id) {
+        setSelected(null);
+        setNotes('');
+        setReplySubject('');
+        setReplyMessage('');
+        setReplyStatus('');
+        setReplyError('');
+      }
+      setActionMessage(`Deleted enquiry ${deleteTarget.enquiryCode}.`);
+      setDeleteTarget(null);
+    } catch (err) {
+      setActionError(extractErrorMessage(err));
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const filtered = filter === 'All' ? items : items.filter((e) => e.status === filter);
+  const q = search.trim().toLowerCase();
+  const filtered = items.filter((e) => {
+    if (filter !== 'All' && e.status !== filter) return false;
+    if (!q) return true;
+    return (
+      e.name.toLowerCase().includes(q) ||
+      e.email.toLowerCase().includes(q) ||
+      e.phone.toLowerCase().includes(q) ||
+      e.service.toLowerCase().includes(q) ||
+      e.enquiryCode.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="space-y-6">
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Enquiry"
+        description={`Are you sure you want to permanently delete enquiry ${deleteTarget?.enquiryCode || ''} from ${deleteTarget?.name || ''}?`}
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
+
+      {loadError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+          {loadError}
+        </div>
+      )}
+      {actionMessage && !selected && (
+        <div role="status" className="rounded-lg border border-emerald-300 bg-[#D9F3E3] px-4 py-2.5 text-xs text-[#143B28]">
+          {actionMessage}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter enquiries by status">
           {['All', ...ENQUIRY_STATUSES].map((st) => (
             <button
               key={st}
@@ -225,6 +283,17 @@ export function EnquiriesPanel() {
               {st}
             </button>
           ))}
+        </div>
+        <div className="relative w-full sm:w-64">
+          <Search className="w-3.5 h-3.5 text-[#47765E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search enquiries"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name, email, code..."
+            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
+          />
         </div>
       </div>
 
@@ -249,8 +318,15 @@ export function EnquiriesPanel() {
                   {filtered.map((enq) => (
                     <tr
                       key={enq.id}
+                      tabIndex={0}
                       onClick={() => openEnquiry(enq)}
-                      className={`cursor-pointer hover:bg-[#D9F3E3]/60 ${
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openEnquiry(enq);
+                        }
+                      }}
+                      className={`cursor-pointer hover:bg-[#D9F3E3]/60 focus:outline-none focus:bg-[#D9F3E3] ${
                         selected?.id === enq.id ? 'bg-[#D9F3E3]' : ''
                       }`}
                     >
@@ -260,17 +336,30 @@ export function EnquiriesPanel() {
                       </td>
                       <td className="px-4 py-3 text-xs text-[#2F5E46]">{enq.service}</td>
                       <td className="px-4 py-3 text-xs font-semibold text-[#16A34A]">{enq.status}</td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleDelete(enq.id);
+                            openEnquiry(enq);
+                          }}
+                          className="p-1.5 text-[#47765E] hover:text-[#16A34A] cursor-pointer"
+                          title="View enquiry"
+                          aria-label={`View enquiry from ${enq.name}`}
+                        >
+                          <Eye className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteTarget(enq);
                           }}
                           className="p-1.5 text-[#47765E] hover:text-red-600 cursor-pointer"
                           title="Delete enquiry"
+                          aria-label={`Delete enquiry from ${enq.name}`}
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
                       </td>
                     </tr>
@@ -307,9 +396,23 @@ export function EnquiriesPanel() {
                 {selected.message}
               </div>
 
+              {actionMessage && (
+                <div role="status" className="rounded-lg bg-[#D9F3E3] border border-emerald-300 px-3 py-2 text-xs text-[#143B28]">
+                  {actionMessage}
+                </div>
+              )}
+              {actionError && (
+                <div role="alert" className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-800">
+                  {actionError}
+                </div>
+              )}
+
               <div>
-                <label className="block text-xs font-semibold text-[#143B28] mb-1">Status</label>
+                <label htmlFor="enquiry-status-select" className="block text-xs font-semibold text-[#143B28] mb-1">
+                  Status
+                </label>
                 <select
+                  id="enquiry-status-select"
                   value={status}
                   onChange={(e) => setStatus(e.target.value as Enquiry['status'])}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28]"
@@ -323,8 +426,11 @@ export function EnquiriesPanel() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#143B28] mb-1">Admin Notes</label>
+                <label htmlFor="enquiry-admin-notes" className="block text-xs font-semibold text-[#143B28] mb-1">
+                  Admin Notes
+                </label>
                 <textarea
+                  id="enquiry-admin-notes"
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
@@ -360,6 +466,7 @@ export function EnquiriesPanel() {
               <input
                 type="text"
                 required
+                aria-label="Reply email subject"
                 value={replySubject}
                 onChange={(e) => setReplySubject(e.target.value)}
                 placeholder="Email Subject"
@@ -368,6 +475,7 @@ export function EnquiriesPanel() {
               <textarea
                 rows={3}
                 required
+                aria-label="Reply email message"
                 value={replyMessage}
                 onChange={(e) => setReplyMessage(e.target.value)}
                 placeholder="Write a direct email response or quote summary..."
@@ -397,14 +505,23 @@ export function EnquiriesPanel() {
 // ---------------- Services Panel ----------------
 export function ServicesPanel() {
   const [services, setServices] = useState<Service[]>([]);
+  const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Partial<Service> | null>(null);
   const [featuresText, setFeaturesText] = useState('');
   const [deliverablesText, setDeliverablesText] = useState('');
   const [error, setError] = useState('');
+  const [listError, setListError] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Service | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = () => {
-    api.getServices(true).then(setServices);
+    setListError('');
+    api
+      .getServices(true)
+      .then(setServices)
+      .catch((err) => setListError(extractErrorMessage(err)));
   };
 
   useEffect(() => {
@@ -413,6 +530,7 @@ export function ServicesPanel() {
 
   const startNew = () => {
     setError('');
+    setStatusMessage('');
     setEditing({
       title: '',
       slug: '',
@@ -430,6 +548,7 @@ export function ServicesPanel() {
 
   const startEdit = (srv: Service) => {
     setError('');
+    setStatusMessage('');
     setEditing(srv);
     setFeaturesText((srv.features || []).join('\n'));
     setDeliverablesText((srv.deliverables || []).join('\n'));
@@ -448,8 +567,10 @@ export function ServicesPanel() {
     try {
       if (editing.id) {
         await api.updateService(editing.id, payload);
+        setStatusMessage('Service updated successfully.');
       } else {
         await api.createService(payload);
+        setStatusMessage('Service created successfully.');
       }
       setEditing(null);
       load();
@@ -460,9 +581,20 @@ export function ServicesPanel() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    await api.deleteService(id);
-    load();
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setListError('');
+    try {
+      await api.deleteService(deleteTarget.id);
+      setStatusMessage(`Deleted service "${deleteTarget.title}".`);
+      setDeleteTarget(null);
+      load();
+    } catch (err) {
+      setListError(extractErrorMessage(err));
+    } finally {
+      setDeleting(false);
+    }
   };
 
   if (editing) {
@@ -622,15 +754,55 @@ export function ServicesPanel() {
     );
   }
 
+  const q = search.trim().toLowerCase();
+  const visibleServices = q
+    ? services.filter(
+        (srv) =>
+          srv.title.toLowerCase().includes(q) ||
+          srv.slug.toLowerCase().includes(q)
+      )
+    : services;
+
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Service"
+        description={`Are you sure you want to permanently delete "${deleteTarget?.title || ''}"?`}
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
+
+      {listError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+          {listError}
+        </div>
+      )}
+      {statusMessage && (
+        <div role="status" className="rounded-lg border border-emerald-300 bg-[#D9F3E3] px-4 py-2.5 text-xs text-[#143B28]">
+          {statusMessage}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative w-full sm:w-64">
+          <Search className="w-3.5 h-3.5 text-[#47765E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search services"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search services..."
+            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-emerald-300 bg-[#F6FCF8] text-[#143B28] focus:border-[#16A34A] focus:outline-none"
+          />
+        </div>
         <button
           type="button"
           onClick={startNew}
           className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#ECFDF5] bg-[#16A34A] hover:bg-[#15803D] rounded-lg cursor-pointer"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4" aria-hidden="true" />
           <span>Add Service</span>
         </button>
       </div>
@@ -646,7 +818,7 @@ export function ServicesPanel() {
             </tr>
           </thead>
           <tbody className="divide-y divide-emerald-200/70">
-            {services.map((srv) => (
+            {visibleServices.map((srv) => (
               <tr key={srv.id} className="hover:bg-[#D9F3E3]/60">
                 <td className="px-4 py-3 font-mono text-xs text-[#47765E] tabular-nums">{srv.order}</td>
                 <td className="px-4 py-3">
@@ -660,16 +832,18 @@ export function ServicesPanel() {
                     onClick={() => startEdit(srv)}
                     className="p-1.5 text-[#47765E] hover:text-[#16A34A] cursor-pointer"
                     title="Edit service"
+                    aria-label={`Edit service ${srv.title}`}
                   >
-                    <Pencil className="w-4 h-4" />
+                    <Pencil className="w-4 h-4" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDelete(srv.id)}
+                    onClick={() => setDeleteTarget(srv)}
                     className="p-1.5 text-[#47765E] hover:text-red-600 cursor-pointer"
                     title="Delete service"
+                    aria-label={`Delete service ${srv.title}`}
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </td>
               </tr>
@@ -696,10 +870,19 @@ export function PricingPanel() {
   const [packages, setPackages] = useState<PricingPackage[]>([]);
   const [editing, setEditing] = useState<Partial<PricingPackage> | null>(null);
   const [featuresText, setFeaturesText] = useState('');
+  const [error, setError] = useState('');
+  const [listError, setListError] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<PricingPackage | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = () => {
-    api.getPricing(true).then(setPackages);
+    setListError('');
+    api
+      .getPricing(true)
+      .then(setPackages)
+      .catch((err) => setListError(extractErrorMessage(err)));
   };
 
   useEffect(() => {
@@ -707,6 +890,8 @@ export function PricingPanel() {
   }, []);
 
   const startNew = () => {
+    setError('');
+    setStatusMessage('');
     setEditing({
       title: '',
       category: PRICING_CATEGORIES[0],
@@ -723,6 +908,8 @@ export function PricingPanel() {
   };
 
   const startEdit = (pkg: PricingPackage) => {
+    setError('');
+    setStatusMessage('');
     setEditing(pkg);
     setFeaturesText((pkg.features || []).join('\n'));
   };
@@ -730,6 +917,7 @@ export function PricingPanel() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    setError('');
     setSaving(true);
     const payload = {
       ...editing,
@@ -738,19 +926,34 @@ export function PricingPanel() {
     try {
       if (editing.id) {
         await api.updatePricing(editing.id, payload);
+        setStatusMessage('Pricing package updated.');
       } else {
         await api.createPricing(payload);
+        setStatusMessage('Pricing package created.');
       }
       setEditing(null);
       load();
+    } catch (err) {
+      setError(extractErrorMessage(err));
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDelete = async (id: string) => {
-    await api.deletePricing(id);
-    load();
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setListError('');
+    try {
+      await api.deletePricing(deleteTarget.id);
+      setStatusMessage(`Deleted package "${deleteTarget.title}".`);
+      setDeleteTarget(null);
+      load();
+    } catch (err) {
+      setListError(extractErrorMessage(err));
+    } finally {
+      setDeleting(false);
+    }
   };
 
   if (editing) {
@@ -768,6 +971,12 @@ export function PricingPanel() {
             Cancel
           </button>
         </div>
+
+        {error && (
+          <div role="alert" className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-800">
+            {error}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -886,13 +1095,33 @@ export function PricingPanel() {
 
   return (
     <div className="space-y-4">
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Pricing Package"
+        description={`Are you sure you want to permanently delete "${deleteTarget?.title || ''}"?`}
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
+
+      {listError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+          {listError}
+        </div>
+      )}
+      {statusMessage && (
+        <div role="status" className="rounded-lg border border-emerald-300 bg-[#D9F3E3] px-4 py-2.5 text-xs text-[#143B28]">
+          {statusMessage}
+        </div>
+      )}
+
       <div className="flex justify-end">
         <button
           type="button"
           onClick={startNew}
           className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#ECFDF5] bg-[#16A34A] hover:bg-[#15803D] rounded-lg cursor-pointer"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4" aria-hidden="true" />
           <span>Add Package</span>
         </button>
       </div>
@@ -925,15 +1154,19 @@ export function PricingPanel() {
                     type="button"
                     onClick={() => startEdit(pkg)}
                     className="p-1.5 text-[#47765E] hover:text-[#16A34A] cursor-pointer"
+                    title="Edit package"
+                    aria-label={`Edit package ${pkg.title}`}
                   >
-                    <Pencil className="w-4 h-4" />
+                    <Pencil className="w-4 h-4" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDelete(pkg.id)}
+                    onClick={() => setDeleteTarget(pkg)}
                     className="p-1.5 text-[#47765E] hover:text-red-600 cursor-pointer"
+                    title="Delete package"
+                    aria-label={`Delete package ${pkg.title}`}
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </td>
               </tr>

@@ -2,7 +2,7 @@ import { Request } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { env } from '../config/env.js';
+import { getCanonicalBaseUrl, env, isHostAllowed, isProductionEnvironment } from '../config/env.js';
 import { db } from './dataStore.js';
 import { escapeHtml } from '../validators/input.js';
 
@@ -10,31 +10,34 @@ let cachedShellHtml: string | null = null;
 const __moduleDir = path.dirname(fileURLToPath(import.meta.url));
 
 export function resolveBaseUrl(req: Request): string {
+  const canonical = getCanonicalBaseUrl();
+  if (isProductionEnvironment()) {
+    // Never trust arbitrary Host / X-Forwarded-Host headers in production
+    const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+    const requestHost = forwardedHost || String(req.get('host') || '').trim();
+    if (requestHost && isHostAllowed(requestHost)) {
+      return `https://${requestHost}`;
+    }
+    return canonical || 'https://webzmedia.co.in';
+  }
+
+  // Development: allow local preview hosts safely
   const forwardedProto = req.headers['x-forwarded-proto'];
   const proto = Array.isArray(forwardedProto)
     ? forwardedProto[0]
     : typeof forwardedProto === 'string'
       ? forwardedProto.split(',')[0].trim()
-      : req.protocol || 'https';
-  const forwardedHost = req.headers['x-forwarded-host'];
-  let fallbackHost = 'webzmedia.co.in';
-  if (env.vercelProductionUrl || env.vercelUrl) {
-    try {
-      fallbackHost = new URL(env.vercelProductionUrl || env.vercelUrl).host;
-    } catch {
-      // keep default domain
-    }
+      : req.protocol || 'http';
+  const safeProto = proto === 'https' ? 'https' : 'http';
+  const host = String(req.get('host') || '').trim();
+  if (host && /^[a-z0-9.\-:]+$/i.test(host)) {
+    return `${safeProto}://${host}`;
   }
-  const host = Array.isArray(forwardedHost)
-    ? forwardedHost[0]
-    : typeof forwardedHost === 'string'
-      ? forwardedHost.split(',')[0].trim()
-      : req.get('host') || fallbackHost;
-  return `${proto}://${host}`;
+  return canonical || `http://localhost:${env.port}`;
 }
 
 export function readBuiltHtmlShell(): string | null {
-  if (env.nodeEnv === 'production' && cachedShellHtml) {
+  if (isProductionEnvironment() && cachedShellHtml) {
     return cachedShellHtml;
   }
   const candidates = [
@@ -47,7 +50,7 @@ export function readBuiltHtmlShell(): string | null {
   for (const filePath of candidates) {
     if (fs.existsSync(filePath)) {
       const content = fs.readFileSync(filePath, 'utf-8');
-      if (env.nodeEnv === 'production') {
+      if (isProductionEnvironment()) {
         cachedShellHtml = content;
       }
       return content;
@@ -68,6 +71,14 @@ function normalizeRoutePath(req: Request): string {
     return clean.slice(0, -1);
   }
   return clean;
+}
+
+function safeDecodeSlug(rawSlug: string): string | null {
+  try {
+    return decodeURIComponent(rawSlug);
+  } catch {
+    return null;
+  }
 }
 
 const STATIC_ROUTE_META: Record<string, { title: string; description: string }> = {
@@ -231,7 +242,7 @@ export async function renderSeoHtml(
     'Webz Media Solution delivers SEO, Meta & WhatsApp marketing, custom website design, and business email services in Kolkata.';
   let pageKeywords = settings.seoSettings.keywords || '';
   let ogType: 'website' | 'article' = 'website';
-  let ogImagePath = settings.homepageContent.heroImage || '/src/assets/images/hero_agency_workspace_1796722607358.jpg';
+  let ogImagePath = settings.homepageContent.heroImage || '/src/assets/images/hero_agency_workspace_1796722607358.webp';
   let pageHeading = settings.homepageContent.heroTitle || settings.companyName;
   let pageSummary = settings.homepageContent.heroSubtitle || pageDescription;
   const pageSchemas: Record<string, unknown>[] = [];
@@ -251,9 +262,9 @@ export async function renderSeoHtml(
       pageDescription = settings.seoSettings.defaultDescription;
     }
   } else if (routePath.startsWith('/services/')) {
-    const slug = decodeURIComponent(routePath.replace('/services/', ''));
-    const srv = await db.findServiceBySlug(slug);
-    if (srv) {
+    const slug = safeDecodeSlug(routePath.replace('/services/', ''));
+    const srv = slug ? await db.findServiceBySlug(slug) : null;
+    if (srv && srv.status === 'active') {
       pageTitle = srv.seo?.metaTitle || `${srv.title} | ${settings.companyName}`;
       pageDescription = srv.seo?.metaDescription || srv.shortDescription;
       pageKeywords = srv.seo?.keywords || pageKeywords;
@@ -275,11 +286,14 @@ export async function renderSeoHtml(
     } else {
       statusCode = 404;
       pageTitle = `Service Not Found | ${settings.companyName}`;
+      pageDescription = 'The requested service could not be found.';
+      pageHeading = 'Service Not Found';
+      pageSummary = 'The requested service could not be found.';
     }
   } else if (routePath.startsWith('/blog/')) {
-    const slug = decodeURIComponent(routePath.replace('/blog/', ''));
-    const post = await db.findBlogBySlug(slug);
-    if (post) {
+    const slug = safeDecodeSlug(routePath.replace('/blog/', ''));
+    const post = slug ? await db.findBlogBySlug(slug) : null;
+    if (post && post.status === 'published') {
       ogType = 'article';
       pageTitle = post.seo?.metaTitle || `${post.title} | ${settings.companyName}`;
       pageDescription = post.seo?.metaDescription || post.excerpt;
@@ -300,11 +314,14 @@ export async function renderSeoHtml(
     } else {
       statusCode = 404;
       pageTitle = `Article Not Found | ${settings.companyName}`;
+      pageDescription = 'The requested article could not be found.';
+      pageHeading = 'Article Not Found';
+      pageSummary = 'The requested article could not be found.';
     }
   } else if (routePath.startsWith('/portfolio/')) {
-    const slug = decodeURIComponent(routePath.replace('/portfolio/', ''));
-    const project = await db.findPortfolioBySlug(slug);
-    if (project) {
+    const slug = safeDecodeSlug(routePath.replace('/portfolio/', ''));
+    const project = slug ? await db.findPortfolioBySlug(slug) : null;
+    if (project && project.status === 'active') {
       pageTitle = `${project.title} — Case Study | ${settings.companyName}`;
       pageDescription = project.description.slice(0, 160);
       if (project.thumbnail) ogImagePath = project.thumbnail;
@@ -320,10 +337,16 @@ export async function renderSeoHtml(
     } else {
       statusCode = 404;
       pageTitle = `Project Not Found | ${settings.companyName}`;
+      pageDescription = 'The requested project could not be found.';
+      pageHeading = 'Project Not Found';
+      pageSummary = 'The requested project could not be found.';
     }
   } else {
     statusCode = 404;
     pageTitle = `Page Not Found | ${settings.companyName}`;
+    pageDescription = 'The requested page could not be found.';
+    pageHeading = 'Page Not Found';
+    pageSummary = 'The requested page could not be found.';
   }
 
   const canonicalUrl = `${baseUrl}${routePath}`;

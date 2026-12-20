@@ -1,12 +1,30 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Compass, Mail, MapPin, Phone, Target } from 'lucide-react';
 import { SafeImage } from '../components/SafeImage';
 import { SEOHead } from '../components/SEOHead';
 import { useSettings } from '../context/SettingsContext';
+import { api } from '../services/api';
 
 export function AboutPage() {
   const { settings } = useSettings();
   const hc = settings.homepageContent;
+  const [serviceCount, setServiceCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getServices()
+      .then((list) => {
+        if (active) setServiceCount(list.length);
+      })
+      .catch(() => {
+        if (active) setServiceCount(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <>
@@ -45,7 +63,9 @@ export function AboutPage() {
 
               <div className="grid grid-cols-3 gap-4 rounded-xl bg-[#165E40] text-[#ECFDF5] p-5">
                 <div>
-                  <div className="font-display text-xl font-bold tabular-nums">15+</div>
+                  <div className="font-display text-xl font-bold tabular-nums">
+                    {serviceCount !== null ? serviceCount : '—'}
+                  </div>
                   <div className="text-xs text-emerald-100/85 mt-0.5">Core Services</div>
                 </div>
                 <div>

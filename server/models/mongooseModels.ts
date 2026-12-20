@@ -171,6 +171,32 @@ const websiteSettingsSchema = new Schema(
   { timestamps: true }
 );
 
+serviceSchema.index({ status: 1, order: 1 });
+pricingSchema.index({ status: 1, order: 1 });
+enquirySchema.index({ status: 1, createdAt: -1 });
+blogSchema.index({ status: 1, publishedAt: -1 });
+portfolioSchema.index({ status: 1, createdAt: -1 });
+
+const captchaChallengeSchema = new Schema(
+  {
+    challengeId: { type: String, required: true, unique: true },
+    answerHash: { type: String, required: true },
+    nonce: { type: String, required: true },
+    attempts: { type: Number, default: 0, min: 0 },
+    expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
+  },
+  { timestamps: true }
+);
+
+const rateLimitBucketSchema = new Schema(
+  {
+    key: { type: String, required: true, unique: true },
+    count: { type: Number, required: true, default: 1 },
+    resetAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
+  },
+  { timestamps: false }
+);
+
 export const AdminModel = mongoose.models.Admin || mongoose.model<Document>('Admin', adminSchema);
 export const ServiceModel = mongoose.models.Service || mongoose.model<Document>('Service', serviceSchema);
 export const PricingModel = mongoose.models.Pricing || mongoose.model<Document>('Pricing', pricingSchema);
@@ -181,3 +207,7 @@ export const TestimonialModel =
   mongoose.models.Testimonial || mongoose.model<Document>('Testimonial', testimonialSchema);
 export const WebsiteSettingsModel =
   mongoose.models.WebsiteSettings || mongoose.model<Document>('WebsiteSettings', websiteSettingsSchema);
+export const CaptchaChallengeModel =
+  mongoose.models.CaptchaChallenge || mongoose.model<Document>('CaptchaChallenge', captchaChallengeSchema);
+export const RateLimitBucketModel =
+  mongoose.models.RateLimitBucket || mongoose.model<Document>('RateLimitBucket', rateLimitBucketSchema);

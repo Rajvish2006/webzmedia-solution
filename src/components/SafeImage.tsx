@@ -7,6 +7,7 @@ interface SafeImageProps {
   className?: string;
   fallbackTitle?: string;
   aspectClass?: string;
+  priority?: boolean;
 }
 
 export function SafeImage({
@@ -15,6 +16,7 @@ export function SafeImage({
   className = 'w-full h-full object-cover',
   fallbackTitle,
   aspectClass = '',
+  priority = false,
 }: SafeImageProps) {
   const [failed, setFailed] = useState(false);
 
@@ -35,7 +37,7 @@ export function SafeImage({
         />
         <div className="relative z-10 flex flex-col items-center text-center max-w-xs">
           <div className="w-10 h-10 rounded-lg bg-[#F6FCF8] border border-emerald-200 flex items-center justify-center mb-3 text-[#16A34A]">
-            <Layers className="w-5 h-5" />
+            <Layers className="w-5 h-5" aria-hidden="true" />
           </div>
           <span className="font-display text-sm font-semibold text-[#143B28] leading-snug">
             {fallbackTitle || alt}
@@ -49,7 +51,9 @@ export function SafeImage({
     <img
       src={src}
       alt={alt}
-      loading="lazy"
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : 'auto'}
+      decoding={priority ? 'sync' : 'async'}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}

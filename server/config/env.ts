@@ -22,33 +22,60 @@ export function isProductionEnvironment(): boolean {
 
 const rawJwtSecret = process.env.JWT_SECRET?.trim() || '';
 const rawRefreshSecret = process.env.JWT_REFRESH_SECRET?.trim() || '';
+const rawCaptchaSecret = process.env.CAPTCHA_SECRET?.trim() || '';
 
+function normalizeOrigin(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    return parsed.origin;
+  } catch {
+    return '';
+  }
+}
+
+const explicitAppOrigin = normalizeOrigin(process.env.APP_URL || '');
+const explicitFrontendOrigin = normalizeOrigin(process.env.FRONTEND_URL || '');
 const devFallbackAppUrl = isProductionEnvironment() ? '' : 'http://localhost:3000';
 const configuredAppUrl =
-  process.env.APP_URL?.trim() ||
-  process.env.FRONTEND_URL?.trim() ||
-  vercelProductionUrl ||
-  vercelUrl ||
+  explicitAppOrigin ||
+  explicitFrontendOrigin ||
+  normalizeOrigin(vercelProductionUrl) ||
+  normalizeOrigin(vercelUrl) ||
   devFallbackAppUrl;
 
 const allowedOrigins = Array.from(
   new Set(
     [
-      process.env.APP_URL?.trim() || '',
-      process.env.FRONTEND_URL?.trim() || '',
-      vercelProductionUrl,
-      vercelUrl,
-      vercelBranchUrl,
+      explicitAppOrigin,
+      explicitFrontendOrigin,
+      normalizeOrigin(vercelProductionUrl),
+      normalizeOrigin(vercelUrl),
+      normalizeOrigin(vercelBranchUrl),
       ...(isProductionEnvironment() ? [] : ['http://localhost:3000', 'http://127.0.0.1:3000']),
     ].filter(Boolean)
   )
+);
+
+const allowedHosts = new Set(
+  allowedOrigins
+    .map((origin) => {
+      try {
+        return new URL(origin).host.toLowerCase();
+      } catch {
+        return '';
+      }
+    })
+    .filter(Boolean)
 );
 
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 3000,
   appUrl: configuredAppUrl,
-  frontendUrl: process.env.FRONTEND_URL?.trim() || process.env.APP_URL?.trim() || vercelProductionUrl || vercelUrl || '',
+  frontendUrl: explicitFrontendOrigin || explicitAppOrigin || normalizeOrigin(vercelProductionUrl) || normalizeOrigin(vercelUrl) || '',
   vercelUrl,
   vercelProductionUrl,
   vercelBranchUrl,
@@ -59,7 +86,9 @@ export const env = {
   jwtRefreshSecret: isProductionEnvironment()
     ? rawRefreshSecret || rawJwtSecret
     : rawRefreshSecret || rawJwtSecret || ephemeralRefreshSecret,
-  captchaSecret: isProductionEnvironment() ? rawJwtSecret : rawJwtSecret || ephemeralCaptchaSecret,
+  captchaSecret: isProductionEnvironment()
+    ? rawCaptchaSecret || rawJwtSecret
+    : rawCaptchaSecret || rawJwtSecret || ephemeralCaptchaSecret,
   adminEmail: process.env.ADMIN_EMAIL?.trim().toLowerCase() || '',
   adminBootstrapPassword:
     process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim() || process.env.ADMIN_PASSWORD?.trim() || '',
@@ -78,6 +107,21 @@ export const env = {
     apiSecret: process.env.CLOUDINARY_API_SECRET?.trim() || '',
   },
 };
+
+export function getCanonicalBaseUrl(): string {
+  return env.frontendUrl || env.appUrl || (isProductionEnvironment() ? '' : `http://localhost:${env.port}`);
+}
+
+export function isHostAllowed(host: string): boolean {
+  const normalized = host.trim().toLowerCase();
+  return Boolean(normalized && allowedHosts.has(normalized));
+}
+
+export function isOriginAllowed(origin: string): boolean {
+  const normalized = normalizeOrigin(origin);
+  if (!normalized) return false;
+  return allowedOrigins.includes(normalized);
+}
 
 export function validateProductionSecurityEnv(): void {
   if (!isProductionEnvironment()) {
@@ -106,5 +150,15 @@ export function validateProductionSecurityEnv(): void {
 
   if (rawJwtSecret === env.mongodbUri) {
     throw new Error('Startup blocked: JWT_SECRET must never match MONGODB_URI.');
+  }
+
+  if (rawCaptchaSecret && rawCaptchaSecret.length < 16) {
+    throw new Error('Startup blocked: CAPTCHA_SECRET must be at least 16 characters long when set.');
+  }
+
+  if (!getCanonicalBaseUrl()) {
+    throw new Error(
+      'Startup blocked: APP_URL or FRONTEND_URL must be set to a valid http(s) origin in production.'
+    );
   }
 }

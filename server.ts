@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import express from 'express';
+import mongoose from 'mongoose';
 import { createServer as createViteServer } from 'vite';
 import { attachErrorHandler, createApp } from './server/app.js';
 import { env } from './server/config/env.js';
@@ -50,9 +51,28 @@ async function startServer() {
 
   attachErrorHandler(app);
 
-  app.listen(env.port, '0.0.0.0', () => {
+  const server = app.listen(env.port, '0.0.0.0', () => {
     console.info(`Webz Media Solution server listening on port ${env.port} (${dbMode})`);
   });
+
+  const shutdown = (signal: string) => {
+    console.info(`Received ${signal}; shutting down gracefully...`);
+    server.close(async () => {
+      try {
+        if (mongoose.connection.readyState !== 0) {
+          await mongoose.disconnect();
+        }
+      } catch (err) {
+        console.error('Error during MongoDB disconnect:', (err as Error).name);
+      } finally {
+        process.exit(0);
+      }
+    });
+    setTimeout(() => process.exit(1), 10000).unref();
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer().catch((err) => {

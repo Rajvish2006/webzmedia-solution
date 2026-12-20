@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { env, JWT_AUDIENCE, JWT_ISSUER } from '../config/env.js';
+import { env, getCanonicalBaseUrl, isProductionEnvironment, JWT_AUDIENCE, JWT_ISSUER } from '../config/env.js';
 import {
   AuthenticatedRequest,
   isSameOriginMutationAllowed,
@@ -13,10 +13,10 @@ import {
 } from '../middleware/auth.js';
 import { db } from '../services/dataStore.js';
 import { sendPasswordResetEmail } from '../services/emailService.js';
-import { resolveBaseUrl } from '../services/seoRenderer.js';
-import { isValidEmail, sanitizeString } from '../validators/input.js';
+import { isValidEmail, sanitizeString, validatePasswordStrength } from '../validators/input.js';
 
 function isHttpsRequest(req: Request): boolean {
+  if (isProductionEnvironment()) return true;
   const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
   return req.secure || forwardedProto === 'https';
 }
@@ -99,8 +99,9 @@ export async function activateCloudAdmin(req: Request, res: Response): Promise<v
     res.status(400).json({ message: 'Please enter a valid admin email address.' });
     return;
   }
-  if (password.trim().length < 8) {
-    res.status(400).json({ message: 'Password must be at least 8 non-space characters long.' });
+  const passwordErr = validatePasswordStrength(password);
+  if (passwordErr) {
+    res.status(400).json({ message: passwordErr });
     return;
   }
 
@@ -252,8 +253,9 @@ export async function changeAdminPassword(req: AuthenticatedRequest, res: Respon
   const currentPassword = typeof req.body.currentPassword === 'string' ? req.body.currentPassword : '';
   const newPassword = typeof req.body.newPassword === 'string' ? req.body.newPassword : '';
 
-  if (newPassword.trim().length < 8) {
-    res.status(400).json({ message: 'New password must be at least 8 non-space characters long.' });
+  const passwordErr = validatePasswordStrength(newPassword);
+  if (passwordErr) {
+    res.status(400).json({ message: passwordErr });
     return;
   }
 
@@ -300,6 +302,12 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
     return;
   }
 
+  const baseUrl = getCanonicalBaseUrl();
+  if (!baseUrl) {
+    res.status(503).json({ message: 'Password reset service is not configured. Contact the site administrator.' });
+    return;
+  }
+
   const admin = await db.findAdminByEmail(email);
   if (admin) {
     const rawToken = crypto.randomBytes(24).toString('hex');
@@ -312,7 +320,6 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
     });
 
     const settings = await db.getSettings();
-    const baseUrl = env.frontendUrl || env.appUrl || resolveBaseUrl(req);
     const resetUrl = `${baseUrl.replace(/\/$/, '')}/admin?resetToken=${rawToken}`;
     await sendPasswordResetEmail(admin.email, resetUrl, settings.companyName);
   }
@@ -328,8 +335,9 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
   const token = typeof req.body.token === 'string' ? req.body.token.trim() : '';
   const newPassword = typeof req.body.newPassword === 'string' ? req.body.newPassword : '';
 
-  if (!token || newPassword.trim().length < 8) {
-    res.status(400).json({ message: 'Valid reset token and password (8+ non-space characters) are required.' });
+  const passwordErr = validatePasswordStrength(newPassword);
+  if (!token || passwordErr) {
+    res.status(400).json({ message: passwordErr || 'Valid reset token is required.' });
     return;
   }
 

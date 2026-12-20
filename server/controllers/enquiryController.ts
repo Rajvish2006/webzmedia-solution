@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { Request, Response } from 'express';
+import { setNoStoreHeaders } from '../middleware/auth.js';
 import { createCaptchaChallenge, verifyCaptchaToken } from '../services/captchaService.js';
 import { db } from '../services/dataStore.js';
 import {
@@ -9,12 +10,14 @@ import {
   sendTestEmail,
 } from '../services/emailService.js';
 import { EnquiryStatus } from '../types.js';
-import { isValidEmail, isValidPhone, sanitizeString } from '../validators/input.js';
+import { isValidEmail, isValidPhone, sanitizeHeaderValue, sanitizeString } from '../validators/input.js';
 
 const VALID_STATUSES: EnquiryStatus[] = ['New', 'Contacted', 'In Progress', 'Converted', 'Rejected'];
 
-export function getCaptcha(_req: Request, res: Response): void {
-  res.json(createCaptchaChallenge());
+export async function getCaptcha(_req: Request, res: Response): Promise<void> {
+  setNoStoreHeaders(res);
+  const challenge = await createCaptchaChallenge();
+  res.json(challenge);
 }
 
 export async function submitEnquiry(req: Request, res: Response): Promise<void> {
@@ -27,7 +30,8 @@ export async function submitEnquiry(req: Request, res: Response): Promise<void> 
   const captchaToken = typeof req.body.captchaToken === 'string' ? req.body.captchaToken : '';
   const captchaAnswer = typeof req.body.captchaAnswer === 'string' ? req.body.captchaAnswer : '';
 
-  if (!verifyCaptchaToken(captchaToken, captchaAnswer)) {
+  const captchaValid = await verifyCaptchaToken(captchaToken, captchaAnswer);
+  if (!captchaValid) {
     res.status(400).json({ message: 'Verification check failed or expired. Please solve the math question again.' });
     return;
   }
@@ -96,7 +100,19 @@ export async function submitEnquiry(req: Request, res: Response): Promise<void> 
   });
 }
 
-export async function listEnquiries(_req: Request, res: Response): Promise<void> {
+export async function listEnquiries(req: Request, res: Response): Promise<void> {
+  const wantsPagination =
+    req.query.page !== undefined || req.query.limit !== undefined || req.query.paginated === 'true';
+  if (wantsPagination) {
+    const result = await db.listEnquiriesPaginated({
+      page: Number(req.query.page) || 1,
+      limit: Number(req.query.limit) || 20,
+      search: typeof req.query.search === 'string' ? req.query.search : '',
+      status: typeof req.query.status === 'string' ? req.query.status : '',
+    });
+    res.json(result);
+    return;
+  }
   const enquiries = await db.listEnquiries();
   res.json(enquiries);
 }
@@ -139,7 +155,8 @@ export async function replyToEnquiry(req: Request, res: Response): Promise<void>
   }
 
   const subject =
-    sanitizeString(req.body.subject, 160) || `Re: ${enquiry.service} (${enquiry.enquiryCode})`;
+    sanitizeHeaderValue(req.body.subject, 160) ||
+    sanitizeHeaderValue(`Re: ${enquiry.service} (${enquiry.enquiryCode})`, 160);
   const message = sanitizeString(req.body.message, 4000);
 
   if (message.length < 5) {

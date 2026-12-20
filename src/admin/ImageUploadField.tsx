@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { Upload, X } from 'lucide-react';
 import { api, extractErrorMessage } from '../services/api';
 
@@ -15,6 +15,7 @@ export function ImageUploadField({
   onChange,
   placeholder = '/uploads/... or https://...',
 }: ImageUploadFieldProps) {
+  const fieldId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -37,9 +38,12 @@ export function ImageUploadField({
 
   return (
     <div className="space-y-1.5">
-      <label className="block text-xs font-semibold text-[#143B28]">{label}</label>
+      <label htmlFor={fieldId} className="block text-xs font-semibold text-[#143B28]">
+        {label}
+      </label>
       <div className="flex items-center gap-2">
         <input
+          id={fieldId}
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -49,7 +53,8 @@ export function ImageUploadField({
         <input
           ref={inputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/svg+xml"
+          accept="image/jpeg,image/png,image/webp"
+          aria-label={`Upload ${label}`}
           onChange={handleFileChange}
           className="hidden"
         />
@@ -59,7 +64,7 @@ export function ImageUploadField({
           onClick={() => inputRef.current?.click()}
           className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-emerald-300 bg-[#D9F3E3] text-[#143B28] hover:border-[#16A34A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <Upload className="w-3.5 h-3.5" />
+          <Upload className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{uploading ? 'Uploading...' : 'Upload'}</span>
         </button>
         {value && (
@@ -67,14 +72,19 @@ export function ImageUploadField({
             type="button"
             onClick={() => onChange('')}
             title="Clear image"
+            aria-label={`Clear ${label}`}
             className="p-2 rounded-lg border border-emerald-200 text-[#47765E] hover:text-red-600 cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         )}
       </div>
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-red-600">
+          {error}
+        </p>
+      )}
 
       {value && (
         <div className="mt-2 w-28 h-20 rounded-lg border border-emerald-200 overflow-hidden bg-[#F6FCF8]">

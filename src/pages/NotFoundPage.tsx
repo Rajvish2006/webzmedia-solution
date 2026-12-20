@@ -11,6 +11,7 @@ export function NotFoundPage() {
       <SEOHead
         title={`Page Not Found | ${settings.companyName}`}
         description="The page you requested could not be found."
+        robots="noindex, nofollow"
       />
       <section className="py-24 lg:py-32 bg-[#F6FCF8]">
         <div className="max-w-xl mx-auto px-4 text-center">

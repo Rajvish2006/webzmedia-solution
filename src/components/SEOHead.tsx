@@ -8,6 +8,7 @@ interface SEOHeadProps {
   canonicalPath?: string;
   ogType?: 'website' | 'article';
   ogImage?: string;
+  robots?: string;
   structuredData?: Record<string, unknown> | Record<string, unknown>[];
 }
 
@@ -29,6 +30,7 @@ export function SEOHead({
   canonicalPath,
   ogType = 'website',
   ogImage,
+  robots,
   structuredData,
 }: SEOHeadProps) {
   const { settings } = useSettings();
@@ -58,6 +60,13 @@ export function SEOHead({
     setMetaTag('name', 'twitter:card', 'summary_large_image');
     setMetaTag('name', 'twitter:title', resolvedTitle);
     setMetaTag('name', 'twitter:description', resolvedDesc);
+
+    const existingRobots = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    if (robots) {
+      setMetaTag('name', 'robots', robots);
+    } else if (existingRobots) {
+      existingRobots.remove();
+    }
 
     // Search Console verification
     if (settings.seoSettings.googleSearchConsoleTag) {
@@ -121,10 +130,11 @@ export function SEOHead({
 
       const s2 = document.createElement('script');
       s2.id = 'webz-ga4-init';
-      s2.textContent = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}');`;
+      s2.src = '/ga-init.js';
+      s2.setAttribute('data-ga-id', gaId);
       document.head.appendChild(s2);
     }
-  }, [title, description, keywords, canonicalPath, ogType, ogImage, structuredData, settings]);
+  }, [title, description, keywords, canonicalPath, ogType, ogImage, robots, structuredData, settings]);
 
   return null;
 }

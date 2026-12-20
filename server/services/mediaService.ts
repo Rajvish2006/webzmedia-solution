@@ -3,59 +3,67 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { v2 as cloudinary } from 'cloudinary';
-import { env } from '../config/env.js';
+import { env, isProductionEnvironment } from '../config/env.js';
 
 export const UPLOADS_DIR = process.env.VERCEL
   ? path.join(os.tmpdir(), 'webz-media-uploads')
   : path.resolve(process.cwd(), 'uploads');
 
-const ALLOWED_MIME_TO_EXT: Record<string, string> = {
-  'image/jpeg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp',
-  'image/svg+xml': '.svg',
-};
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 
-function hasValidImageMagicBytes(buffer: Buffer, mimeType: string): boolean {
-  if (buffer.length < 4) return false;
-  if (mimeType === 'image/jpeg') {
-    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+function detectRasterImageFormat(buffer: Buffer): { ext: '.jpg' | '.png' | '.webp'; mime: string } | null {
+  if (buffer.length < 12) return null;
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return { ext: '.jpg', mime: 'image/jpeg' };
   }
-  if (mimeType === 'image/png') {
-    return buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return { ext: '.png', mime: 'image/png' };
   }
-  if (mimeType === 'image/webp') {
-    return (
-      buffer.length >= 12 &&
-      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
-      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
-    );
+  if (
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return { ext: '.webp', mime: 'image/webp' };
   }
-  if (mimeType === 'image/svg+xml') {
-    const snippet = buffer.subarray(0, 512).toString('utf8').toLowerCase();
-    return snippet.includes('<svg') && !snippet.includes('<script');
-  }
-  return false;
+  return null;
 }
 
-function isCloudinaryConfigured(): boolean {
+export function isCloudinaryConfigured(): boolean {
   return Boolean(env.cloudinary.cloudName && env.cloudinary.apiKey && env.cloudinary.apiSecret);
 }
 
 export async function storeUploadedImage(file: {
   buffer: Buffer;
-  mimetype: string;
+  mimetype?: string;
+  originalname?: string;
   size: number;
 }): Promise<{ url: string; storage: 'cloudinary' | 'local' }> {
-  const ext = ALLOWED_MIME_TO_EXT[file.mimetype];
-  if (!ext) {
-    throw new Error('Unsupported image format. Please upload JPG, PNG, WebP, or SVG.');
+  if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
+    throw new Error('Image size must be between 1 byte and 5 MB.');
   }
-  if (file.size > 5 * 1024 * 1024) {
-    throw new Error('Image size must be 5 MB or smaller.');
+
+  // Validate original file extension if provided (explicitly rejects .svg, .html, executables)
+  if (file.originalname) {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (ext && !ALLOWED_EXTENSIONS.has(ext)) {
+      throw new Error('Unsupported file extension. Only JPG, PNG, and WebP images are allowed.');
+    }
   }
-  if (!hasValidImageMagicBytes(file.buffer, file.mimetype)) {
-    throw new Error('Uploaded file contents do not match the declared image format.');
+
+  // Never trust client-declared MIME alone; derive true format strictly from file magic bytes
+  const detected = detectRasterImageFormat(file.buffer);
+  if (!detected) {
+    throw new Error('Unsupported or invalid image format. Only valid JPG, PNG, and WebP raster images are allowed.');
   }
 
   if (isCloudinaryConfigured()) {
@@ -63,13 +71,19 @@ export async function storeUploadedImage(file: {
       cloud_name: env.cloudinary.cloudName,
       api_key: env.cloudinary.apiKey,
       api_secret: env.cloudinary.apiSecret,
+      secure: true,
     });
 
     const uploadResult = await new Promise<{ secure_url: string }>((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
-        { folder: 'webz-media-solution', resource_type: 'image' },
+        {
+          folder: 'webz-media-solution',
+          resource_type: 'image',
+          allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
+          format: detected.ext.slice(1),
+        },
         (err, result) => {
-          if (err || !result) return reject(err || new Error('Cloudinary upload failed.'));
+          if (err || !result?.secure_url) return reject(err || new Error('Cloudinary upload failed.'));
           resolve(result);
         }
       );
@@ -79,16 +93,22 @@ export async function storeUploadedImage(file: {
     return { url: uploadResult.secure_url, storage: 'cloudinary' };
   }
 
+  if (isProductionEnvironment() || env.isVercel) {
+    throw new Error(
+      'Persistent media storage is not configured. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.'
+    );
+  }
+
   if (!fs.existsSync(UPLOADS_DIR)) {
     fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   }
 
-  const safeFilename = `${crypto.randomUUID()}${ext}`;
+  const safeFilename = `${crypto.randomUUID()}${detected.ext}`;
   const resolvedDest = path.resolve(UPLOADS_DIR, safeFilename);
   if (!resolvedDest.startsWith(UPLOADS_DIR + path.sep)) {
     throw new Error('Invalid destination path.');
   }
 
-  fs.writeFileSync(resolvedDest, file.buffer);
+  fs.writeFileSync(resolvedDest, file.buffer, { mode: 0o644 });
   return { url: `/uploads/${safeFilename}`, storage: 'local' };
 }

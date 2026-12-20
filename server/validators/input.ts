@@ -1,11 +1,65 @@
 export function sanitizeString(value: unknown, maxLength = 5000): string {
   if (typeof value !== 'string') return '';
-  return value.replace(/[<>]/g, '').trim().slice(0, maxLength);
+  return value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[<>]/g, '')
+    .trim()
+    .slice(0, maxLength);
 }
 
+export function sanitizeHeaderValue(value: unknown, maxLength = 160): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/[\r\n\u0000-\u001F\u007F]+/g, ' ')
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLength);
+}
+
+/**
+ * All CMS rich text fields are rendered as plain text paragraphs in React JSX (no raw HTML injection).
+ * Strip HTML/XML tags and dangerous URI schemes defensively so no untrusted markup is stored.
+ */
 export function sanitizeRichText(value: unknown, maxLength = 25000): string {
   if (typeof value !== 'string') return '';
-  return value.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '').trim().slice(0, maxLength);
+  let cleaned = value.replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+  // Repeatedly strip script/style/iframe blocks and remaining HTML tags until stable
+  let prev = '';
+  while (cleaned !== prev) {
+    prev = cleaned;
+    cleaned = cleaned
+      .replace(/<(script|style|iframe|object|embed|svg|math)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+      .replace(/<\/?[a-zA-Z][^>]*>/g, '')
+      .replace(/\b(javascript|vbscript|data)\s*:/gi, '');
+  }
+  return cleaned.replace(/[<>]/g, '').trim().slice(0, maxLength);
+}
+
+export function parseOptionalIsoDate(value: unknown): { ok: true; iso?: string } | { ok: false; error: string } {
+  if (value === undefined) return { ok: true };
+  if (value === null || (typeof value === 'string' && value.trim() === '')) {
+    return { ok: true };
+  }
+  if (typeof value !== 'string' && !(value instanceof Date) && typeof value !== 'number') {
+    return { ok: false, error: 'Invalid publication date format.' };
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return { ok: false, error: 'Invalid publication date. Please provide a valid ISO date.' };
+  }
+  return { ok: true, iso: date.toISOString() };
+}
+
+export function validatePasswordStrength(password: string): string | null {
+  if (typeof password !== 'string') return 'Password is required.';
+  if (password.trim().length < 8) {
+    return 'Password must be at least 8 non-space characters long.';
+  }
+  if (Buffer.byteLength(password, 'utf8') > 72) {
+    return 'Password must be 72 bytes or fewer.';
+  }
+  return null;
 }
 
 export function stripDangerousKeys<T>(input: T): T {
@@ -45,7 +99,7 @@ export function slugify(text: string): string {
 export function isSafeMediaOrLinkUrl(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return true;
-  if (trimmed.startsWith('/')) return !trimmed.startsWith('//');
+  if (trimmed.startsWith('/')) return !trimmed.startsWith('//') && !trimmed.includes('..');
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === 'http:' || parsed.protocol === 'https:';
