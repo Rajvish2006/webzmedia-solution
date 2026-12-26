@@ -1,4 +1,5 @@
 import { NextFunction, Request, RequestHandler, Response } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import {
@@ -132,12 +133,12 @@ export const enquiryLimiter = createDistributedRateLimiter({
   message: 'Too many enquiries submitted from this address. Please try again shortly.',
 });
 
-export const uploadLimiter = createDistributedRateLimiter({
-  prefix: 'upload',
+export const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
-  failClosed: isProductionEnvironment(),
-  message: 'Too many uploads submitted from this address. Please try again shortly.',
+  limit: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { message: 'Too many uploads submitted from this address. Please try again shortly.' },
 });
 
 export function sanitizeBodyMiddleware(req: Request, _res: Response, next: NextFunction): void {
