@@ -132,6 +132,14 @@ export const enquiryLimiter = createDistributedRateLimiter({
   message: 'Too many enquiries submitted from this address. Please try again shortly.',
 });
 
+export const uploadLimiter = createDistributedRateLimiter({
+  prefix: 'upload',
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  failClosed: isProductionEnvironment(),
+  message: 'Too many uploads submitted from this address. Please try again shortly.',
+});
+
 export function sanitizeBodyMiddleware(req: Request, _res: Response, next: NextFunction): void {
   if (req.body && typeof req.body === 'object') {
     req.body = stripDangerousKeys(req.body);

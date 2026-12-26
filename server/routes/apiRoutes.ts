@@ -58,6 +58,7 @@ import {
   forgotPasswordLimiter,
   requireAdminAuth,
   setNoStoreHeaders,
+  uploadLimiter,
 } from '../middleware/auth.js';
 
 const upload = multer({
@@ -141,7 +142,7 @@ export function createApiRouter(dbMode: 'mongodb' | 'local-store'): Router {
   router.put('/settings', requireAdminAuth, asyncHandler(updateSettings));
 
   // Media Uploads
-  router.post('/upload', requireAdminAuth, upload.single('image'), asyncHandler(uploadImage));
+  router.post('/upload', uploadLimiter, requireAdminAuth, upload.single('image'), asyncHandler(uploadImage));
 
   // Structured JSON 404 for unmatched /api/* routes
   router.use((_req, res) => {

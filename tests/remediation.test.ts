@@ -11,7 +11,8 @@ import {
   validatePasswordStrength,
 } from '../server/validators/input.js';
 import { db } from '../server/services/dataStore.js';
-import { isSameOriginMutationAllowed } from '../server/middleware/auth.js';
+import { isSameOriginMutationAllowed, uploadLimiter } from '../server/middleware/auth.js';
+import { createApiRouter } from '../server/routes/apiRoutes.js';
 import { resolveBaseUrl } from '../server/services/seoRenderer.js';
 import type { Request } from 'express';
 
@@ -105,6 +106,20 @@ describe('Input validation & sanitization', () => {
     assert.equal(isSafeMediaOrLinkUrl('javascript:alert(1)'), false);
     assert.equal(isSafeMediaOrLinkUrl('/uploads/photo.webp'), true);
     assert.equal(isSafeMediaOrLinkUrl('https://res.cloudinary.com/demo/image/upload/sample.webp'), true);
+  });
+});
+
+describe('API route hardening', () => {
+  it('rate limits the authenticated media upload route', () => {
+    const router = createApiRouter('local-store');
+    const uploadRoute = (
+      router as unknown as {
+        stack: Array<{ route?: { path?: string; stack?: Array<{ handle: unknown }> } }>;
+      }
+    ).stack.find((layer) => layer.route?.path === '/upload');
+
+    assert.ok(uploadRoute?.route);
+    assert.equal(uploadRoute.route.stack?.[0]?.handle, uploadLimiter);
   });
 });
 
