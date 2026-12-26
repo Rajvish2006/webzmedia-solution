@@ -181,7 +181,7 @@ export const api = {
   // Auth
   getAuthStatus: () =>
     apiClient
-      .get<{ adminConfigured: boolean; cloudAdminExists: boolean }>('/auth/status')
+      .get<{ adminConfigured: boolean; cloudAdminExists: boolean; storage?: 'mongodb' | 'local-store' }>('/auth/status')
       .then((r) => r.data),
   activateCloudAdmin: (payload: { name: string; email: string; password: string }) =>
     apiClient.post<{ token: string; admin: AdminUser }>('/auth/activate-cloud-admin', payload).then((r) => r.data),

@@ -287,3 +287,113 @@ describe('DataStore aggregation & pagination (local fallback)', () => {
     assert.ok(blogPage.items.length <= 2);
   });
 });
+
+describe('MongoDB health, rate limiter & CAPTCHA fallback resilience', () => {
+  it('reports live database status without exposing URIs or credentials', async () => {
+    const { getDatabaseHealthStatus } = await import('../server/config/db.js');
+    const health = getDatabaseHealthStatus();
+    assert.ok(['mongodb', 'local-store'].includes(health.database));
+    assert.equal(typeof health.connected, 'boolean');
+    assert.ok(['connected', 'connecting', 'disconnecting', 'disconnected'].includes(health.state));
+    const serialized = JSON.stringify(health);
+    assert.equal(/mongodb(\+srv)?:\/\//i.test(serialized), false);
+    assert.equal(/password|secret|token|uri/i.test(serialized), false);
+  });
+
+  it('enforces 429 rate limits (not 503) in production mode when MongoDB is offline', () => {
+    const code = `
+      import assert from 'node:assert/strict';
+      import { forgotPasswordLimiter } from './server/middleware/auth.js';
+      import { createCaptchaChallenge, verifyCaptchaToken } from './server/services/captchaService.js';
+
+      async function main() {
+        // Verify CAPTCHA works cleanly in production mode without MongoDB
+        const challenge = await createCaptchaChallenge();
+        const match = challenge.question.match(/(\\d+)\\s*\\+\\s*(\\d+)/);
+        assert.ok(match);
+        const ans = String(Number(match[1]) + Number(match[2]));
+        assert.equal(await verifyCaptchaToken(challenge.token, ans), true);
+        assert.equal(await verifyCaptchaToken(challenge.token, ans), false);
+
+        // Verify forgotPasswordLimiter enforces max=10 then returns 429, never 503
+        const makeRes = () => ({
+          statusCode: 200,
+          headers: {},
+          body: null,
+          setHeader(k, v) { this.headers[k] = v; },
+          status(c) { this.statusCode = c; return this; },
+          json(b) { this.body = b; return this; },
+        });
+
+        const req = { ip: '198.51.100.42', headers: {}, socket: { remoteAddress: '198.51.100.42' } };
+        for (let i = 0; i < 10; i++) {
+          const res = makeRes();
+          let nextCalled = false;
+          await forgotPasswordLimiter(req, res, () => { nextCalled = true; });
+          assert.equal(nextCalled, true, 'Request ' + (i + 1) + ' should pass');
+          assert.notEqual(res.statusCode, 503);
+        }
+        const blockedRes = makeRes();
+        let blockedNext = false;
+        await forgotPasswordLimiter(req, blockedRes, () => { blockedNext = true; });
+        assert.equal(blockedNext, false);
+        assert.equal(blockedRes.statusCode, 429);
+        console.log('FALLBACK_OK');
+      }
+      main().catch((err) => { console.error(err); process.exit(1); });
+    `;
+    const out = execFileSync('npx', ['tsx', '-e', code], {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        MONGODB_URI: '',
+        JWT_SECRET: 'A9xK2mP7qR4tW8yZ1bC5dF3gH6jL0nV2',
+        APP_URL: 'https://webzmedia.co.in',
+      },
+      encoding: 'utf-8',
+    });
+    assert.ok(out.includes('FALLBACK_OK'));
+  });
+
+  it('keeps admin fetch, create, and update strictly on MongoDB when configured or in production', () => {
+    const code = `
+      import assert from 'node:assert/strict';
+      import { db } from './server/services/dataStore.js';
+
+      async function main() {
+        await assert.rejects(() => db.countAdmins(), (err) => err?.status === 503);
+        await assert.rejects(() => db.findPrimaryAdmin(), (err) => err?.status === 503);
+        await assert.rejects(() => db.findAdminByEmail('admin@example.com'), (err) => err?.status === 503);
+        await assert.rejects(
+          () => db.createAdmin({
+            name: 'Test Admin',
+            email: 'admin@example.com',
+            password: 'hashed-password',
+            role: 'super_admin',
+            seededTag: 'test',
+            resetTokenHash: null,
+            resetTokenExpiresAt: null,
+          }),
+          (err) => err?.status === 503
+        );
+        await assert.rejects(() => db.updateAdmin('adm-1', { name: 'Updated' }), (err) => err?.status === 503);
+        console.log('ADMIN_MONGO_ONLY_OK');
+      }
+      main().catch((err) => { console.error(err); process.exit(1); });
+    `;
+    const out = execFileSync('npx', ['tsx', '-e', code], {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        MONGODB_URI: 'mongodb://127.0.0.1:27017/dummy-check',
+        JWT_SECRET: 'A9xK2mP7qR4tW8yZ1bC5dF3gH6jL0nV2',
+        APP_URL: 'https://webzmedia.co.in',
+      },
+      encoding: 'utf-8',
+    });
+    assert.ok(out.includes('ADMIN_MONGO_ONLY_OK'));
+  });
+});
+

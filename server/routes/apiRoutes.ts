@@ -51,6 +51,7 @@ import {
   submitEnquiry,
   updateEnquiry,
 } from '../controllers/enquiryController.js';
+import { getDatabaseHealthStatus } from '../config/db.js';
 import {
   asyncHandler,
   authLimiter,
@@ -65,15 +66,18 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
 });
 
-export function createApiRouter(dbMode: 'mongodb' | 'local-store'): Router {
+export function createApiRouter(_initialDbMode?: 'mongodb' | 'local-store'): Router {
   const router = Router();
 
-  // Health Check
+  // Live Health Check (never exposes connection strings, hostnames, or credentials)
   router.get('/health', (_req, res) => {
     setNoStoreHeaders(res);
+    const dbHealth = getDatabaseHealthStatus();
     res.json({
       status: 'ok',
-      database: dbMode,
+      database: dbHealth.database,
+      connected: dbHealth.connected,
+      state: dbHealth.state,
       timestamp: new Date().toISOString(),
     });
   });

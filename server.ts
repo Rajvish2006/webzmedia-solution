@@ -76,6 +76,11 @@ async function startServer() {
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start server:', err);
+  const errName = err instanceof Error ? err.name : 'StartupError';
+  const safeMsg =
+    err instanceof Error
+      ? err.message.replace(/mongodb(?:\+srv)?:\/\/\S+/gi, '[redacted-mongodb-uri]')
+      : 'Unexpected startup error';
+  console.error(`Failed to start server: ${errName} — ${safeMsg}`);
   process.exit(1);
 });

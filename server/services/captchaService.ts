@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import mongoose from 'mongoose';
-import { env, isProductionEnvironment } from '../config/env.js';
+import { ensureDatabaseConnected } from '../config/db.js';
+import { env } from '../config/env.js';
 import { CaptchaChallengeModel } from '../models/mongooseModels.js';
 
 interface MemoryChallenge {
@@ -12,7 +13,8 @@ interface MemoryChallenge {
 
 const CAPTCHA_TTL_MS = 10 * 60 * 1000;
 const MAX_CAPTCHA_ATTEMPTS = 5;
-const devMemoryChallenges = new Map<string, MemoryChallenge>();
+const MAX_MEMORY_CHALLENGES = 5000;
+const memoryChallenges = new Map<string, MemoryChallenge>();
 
 function isMongoReady(): boolean {
   return mongoose.connection.readyState === 1;
@@ -25,15 +27,16 @@ function hashAnswer(challengeId: string, nonce: string, answer: string): string 
     .digest('hex');
 }
 
-function pruneDevChallenges(now: number): void {
-  for (const [id, entry] of devMemoryChallenges.entries()) {
+function pruneMemoryChallenges(now: number): void {
+  for (const [id, entry] of memoryChallenges.entries()) {
     if (now > entry.expiresAt) {
-      devMemoryChallenges.delete(id);
+      memoryChallenges.delete(id);
     }
   }
-  if (devMemoryChallenges.size > 5000) {
-    const oldestKey = devMemoryChallenges.keys().next().value;
-    if (oldestKey) devMemoryChallenges.delete(oldestKey);
+  while (memoryChallenges.size >= MAX_MEMORY_CHALLENGES) {
+    const oldestKey = memoryChallenges.keys().next().value;
+    if (!oldestKey) break;
+    memoryChallenges.delete(oldestKey);
   }
 }
 
@@ -46,24 +49,37 @@ export async function createCaptchaChallenge(): Promise<{ question: string; toke
   const answerHash = hashAnswer(challengeId, nonce, answer);
   const expiresAtDate = new Date(Date.now() + CAPTCHA_TTL_MS);
 
+  if (env.mongodbUri && !isMongoReady()) {
+    await ensureDatabaseConnected();
+  }
+
+  let savedToMongo = false;
   if (isMongoReady()) {
-    await CaptchaChallengeModel.create({
-      challengeId,
-      answerHash,
-      nonce,
-      attempts: 0,
-      expiresAt: expiresAtDate,
-    });
-  } else if (!isProductionEnvironment()) {
-    pruneDevChallenges(Date.now());
-    devMemoryChallenges.set(challengeId, {
+    try {
+      await CaptchaChallengeModel.create({
+        challengeId,
+        answerHash,
+        nonce,
+        attempts: 0,
+        expiresAt: expiresAtDate,
+      });
+      savedToMongo = true;
+    } catch (err) {
+      console.warn(
+        '[CAPTCHA] MongoDB unavailable, using in-memory challenge store:',
+        (err as Error)?.name || 'StorageError'
+      );
+    }
+  }
+
+  if (!savedToMongo) {
+    pruneMemoryChallenges(Date.now());
+    memoryChallenges.set(challengeId, {
       answerHash,
       nonce,
       attempts: 0,
       expiresAt: expiresAtDate.getTime(),
     });
-  } else {
-    throw new Error('Verification service is temporarily unavailable.');
   }
 
   // Never include the answer or its hash in the client token
@@ -85,47 +101,59 @@ export async function verifyCaptchaToken(challengeId: string, userAnswer: string
 
   const now = new Date();
 
+  if (env.mongodbUri && !isMongoReady()) {
+    await ensureDatabaseConnected();
+  }
+
   if (isMongoReady()) {
-    // Atomically increment attempt count only if still active and below max attempts
-    const doc = (await CaptchaChallengeModel.findOneAndUpdate(
-      {
-        challengeId: cleanId,
-        expiresAt: { $gt: now },
-        attempts: { $lt: MAX_CAPTCHA_ATTEMPTS },
-      },
-      { $inc: { attempts: 1 } },
-      { new: true }
-    ).lean()) as { answerHash: string; nonce: string; attempts: number } | null;
+    try {
+      // Atomically increment attempt count only if still active and below max attempts
+      const doc = (await CaptchaChallengeModel.findOneAndUpdate(
+        {
+          challengeId: cleanId,
+          expiresAt: { $gt: now },
+          attempts: { $lt: MAX_CAPTCHA_ATTEMPTS },
+        },
+        { $inc: { attempts: 1 } },
+        { new: true }
+      ).lean()) as { answerHash: string; nonce: string; attempts: number } | null;
 
-    if (!doc) return false;
+      if (doc) {
+        const expectedBuf = Buffer.from(doc.answerHash, 'hex');
+        const providedBuf = Buffer.from(hashAnswer(cleanId, doc.nonce, cleanAnswer), 'hex');
+        const matches =
+          expectedBuf.length === providedBuf.length && crypto.timingSafeEqual(expectedBuf, providedBuf);
 
-    const expectedBuf = Buffer.from(doc.answerHash, 'hex');
-    const providedBuf = Buffer.from(hashAnswer(cleanId, doc.nonce, cleanAnswer), 'hex');
-    const matches =
-      expectedBuf.length === providedBuf.length && crypto.timingSafeEqual(expectedBuf, providedBuf);
+        if (!matches) {
+          if (doc.attempts >= MAX_CAPTCHA_ATTEMPTS) {
+            await CaptchaChallengeModel.deleteOne({ challengeId: cleanId }).catch(() => {});
+          }
+          return false;
+        }
 
-    if (!matches) {
-      if (doc.attempts >= MAX_CAPTCHA_ATTEMPTS) {
-        await CaptchaChallengeModel.deleteOne({ challengeId: cleanId });
+        // Atomically consume challenge once to prevent replay attacks across concurrent instances
+        const consumed = await CaptchaChallengeModel.findOneAndDelete({
+          challengeId: cleanId,
+          expiresAt: { $gt: now },
+        });
+        return Boolean(consumed);
       }
-      return false;
+
+      // Challenge was not found in MongoDB; only check memory if created during an outage
+      if (!memoryChallenges.has(cleanId)) {
+        return false;
+      }
+    } catch (err) {
+      console.warn(
+        '[CAPTCHA] MongoDB verify unavailable, checking in-memory store:',
+        (err as Error)?.name || 'StorageError'
+      );
     }
-
-    // Atomically consume challenge once to prevent replay attacks across concurrent Lambda instances
-    const consumed = await CaptchaChallengeModel.findOneAndDelete({
-      challengeId: cleanId,
-      expiresAt: { $gt: now },
-    });
-    return Boolean(consumed);
   }
 
-  if (isProductionEnvironment()) {
-    return false;
-  }
-
-  const entry = devMemoryChallenges.get(cleanId);
+  const entry = memoryChallenges.get(cleanId);
   if (!entry || Date.now() > entry.expiresAt || entry.attempts >= MAX_CAPTCHA_ATTEMPTS) {
-    devMemoryChallenges.delete(cleanId);
+    memoryChallenges.delete(cleanId);
     return false;
   }
 
@@ -137,11 +165,11 @@ export async function verifyCaptchaToken(challengeId: string, userAnswer: string
 
   if (!matches) {
     if (entry.attempts >= MAX_CAPTCHA_ATTEMPTS) {
-      devMemoryChallenges.delete(cleanId);
+      memoryChallenges.delete(cleanId);
     }
     return false;
   }
 
-  devMemoryChallenges.delete(cleanId);
+  memoryChallenges.delete(cleanId);
   return true;
 }

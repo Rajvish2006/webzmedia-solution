@@ -71,13 +71,12 @@ async function dispatchEmail(options: {
         }),
       });
       if (!response.ok) {
-        const errorText = await response.text();
-        console.error('[Email/Resend] API error:', errorText);
+        console.error('[Email/Resend] API error status:', response.status);
         return { sent: false, reason: 'resend_error' };
       }
       return { sent: true };
     } catch (error) {
-      console.error('[Email/Resend] Network error:', (error as Error).message);
+      console.error('[Email/Resend] Network error:', (error as Error)?.name || 'NetworkError');
       return { sent: false, reason: 'resend_error' };
     }
   }
@@ -93,7 +92,7 @@ async function dispatchEmail(options: {
     });
     return { sent: true };
   } catch (error) {
-    console.error('[Email/SMTP] Failed to send email:', (error as Error).message);
+    console.error('[Email/SMTP] Failed to send email:', (error as Error)?.name || 'SmtpError');
     return { sent: false, reason: 'smtp_error' };
   }
 }
@@ -123,9 +122,7 @@ export async function sendEnquiryEmails(
 ): Promise<{ sent: boolean; reason?: string }> {
   const status = getEmailProviderStatus();
   if (!status.configured) {
-    console.info(
-      `[Email] Provider not configured. Enquiry ${enquiry.enquiryCode} saved for ${enquiry.email} (notify ${agencyEmail}).`
-    );
+    console.info(`[Email] Provider not configured. Enquiry ${enquiry.enquiryCode} saved.`);
     return { sent: false, reason: 'email_not_configured' };
   }
 

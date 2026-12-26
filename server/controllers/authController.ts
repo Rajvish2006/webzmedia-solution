@@ -2,6 +2,8 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
+import { ensureDatabaseConnected } from '../config/db.js';
 import { env, getCanonicalBaseUrl, isProductionEnvironment, JWT_AUDIENCE, JWT_ISSUER } from '../config/env.js';
 import {
   AuthenticatedRequest,
@@ -76,15 +78,22 @@ function issueToken(admin: { id: string; email: string; name: string; role: stri
 
 export async function getAuthStatus(_req: Request, res: Response): Promise<void> {
   setNoStoreHeaders(res);
+  if (env.mongodbUri && mongoose.connection.readyState !== 1) {
+    await ensureDatabaseConnected();
+  }
   const adminCount = await db.countAdmins();
   res.json({
     adminConfigured: adminCount > 0,
     cloudAdminExists: adminCount > 0,
+    storage: mongoose.connection.readyState === 1 ? 'mongodb' : 'local-store',
   });
 }
 
 export async function activateCloudAdmin(req: Request, res: Response): Promise<void> {
   setNoStoreHeaders(res);
+  if (env.mongodbUri && mongoose.connection.readyState !== 1) {
+    await ensureDatabaseConnected();
+  }
   const adminCount = await db.countAdmins();
   if (adminCount > 0) {
     res.status(403).json({ message: 'Single cloud admin is already registered. Please sign in.' });
@@ -129,7 +138,16 @@ export async function activateCloudAdmin(req: Request, res: Response): Promise<v
       },
     });
   } catch (err) {
-    res.status(403).json({ message: (err as Error).message || 'Single admin is already active.' });
+    const e = err as { code?: number; status?: number; message?: string };
+    if (e?.status === 503) {
+      res.status(503).json({ message: e.message || 'MongoDB is temporarily unavailable. Please try again shortly.' });
+      return;
+    }
+    if (e?.code === 11000 || e?.status === 409 || /only one administrator/i.test(e?.message || '')) {
+      res.status(403).json({ message: 'Single cloud admin is already registered. Please sign in.' });
+      return;
+    }
+    throw err;
   }
 }
 
@@ -141,6 +159,10 @@ export async function loginAdmin(req: Request, res: Response): Promise<void> {
   if (!isValidEmail(email) || !password) {
     res.status(400).json({ message: 'Email and password are required.' });
     return;
+  }
+
+  if (env.mongodbUri && mongoose.connection.readyState !== 1) {
+    await ensureDatabaseConnected();
   }
 
   const primaryAdmin = await db.findPrimaryAdmin();
@@ -223,6 +245,10 @@ export async function updateAdminProfile(req: AuthenticatedRequest, res: Respons
     return;
   }
 
+  if (env.mongodbUri && mongoose.connection.readyState !== 1) {
+    await ensureDatabaseConnected();
+  }
+
   const updated = await db.updateAdmin(req.admin.id, { name, email });
   if (!updated) {
     res.status(404).json({ message: 'Admin profile not found.' });
@@ -257,6 +283,10 @@ export async function changeAdminPassword(req: AuthenticatedRequest, res: Respon
   if (passwordErr) {
     res.status(400).json({ message: passwordErr });
     return;
+  }
+
+  if (env.mongodbUri && mongoose.connection.readyState !== 1) {
+    await ensureDatabaseConnected();
   }
 
   const admin = await db.findAdminById(req.admin.id);
@@ -308,6 +338,10 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
     return;
   }
 
+  if (env.mongodbUri && mongoose.connection.readyState !== 1) {
+    await ensureDatabaseConnected();
+  }
+
   const admin = await db.findAdminByEmail(email);
   if (admin) {
     const rawToken = crypto.randomBytes(24).toString('hex');
@@ -339,6 +373,10 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
   if (!token || passwordErr) {
     res.status(400).json({ message: passwordErr || 'Valid reset token is required.' });
     return;
+  }
+
+  if (env.mongodbUri && mongoose.connection.readyState !== 1) {
+    await ensureDatabaseConnected();
   }
 
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');

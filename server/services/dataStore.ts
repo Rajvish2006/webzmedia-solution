@@ -3,6 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import mongoose from 'mongoose';
+import { env, isProductionEnvironment } from '../config/env.js';
 import {
   AdminModel,
   BlogModel,
@@ -215,10 +216,15 @@ export async function ensureCloudSeeded(): Promise<void> {
 }
 
 export const db = {
-  // ---------------- Admins ----------------
+  // ---------------- Admins (MongoDB-authoritative whenever configured or in production) ----------------
   async countAdmins(): Promise<number> {
     if (isMongoConnected()) {
       return AdminModel.countDocuments();
+    }
+    if (env.mongodbUri || isProductionEnvironment()) {
+      const err = new Error('MongoDB connection unavailable. Admin records are fetched from MongoDB only.') as Error & { status: number };
+      err.status = 503;
+      throw err;
     }
     return readLocalStore().admins.length;
   },
@@ -229,6 +235,11 @@ export const db = {
       const doc = await AdminModel.findOne({ email: normalized });
       return doc ? mapDoc<AdminRecord>(doc) : null;
     }
+    if (env.mongodbUri || isProductionEnvironment()) {
+      const err = new Error('MongoDB connection unavailable. Admin records are fetched from MongoDB only.') as Error & { status: number };
+      err.status = 503;
+      throw err;
+    }
     return readLocalStore().admins.find((a) => a.email.toLowerCase() === normalized) || null;
   },
 
@@ -238,6 +249,11 @@ export const db = {
       const doc = await AdminModel.findById(id);
       return doc ? mapDoc<AdminRecord>(doc) : null;
     }
+    if (env.mongodbUri || isProductionEnvironment()) {
+      const err = new Error('MongoDB connection unavailable. Admin records are fetched from MongoDB only.') as Error & { status: number };
+      err.status = 503;
+      throw err;
+    }
     return readLocalStore().admins.find((a) => a.id === id) || null;
   },
 
@@ -245,6 +261,11 @@ export const db = {
     if (isMongoConnected()) {
       const doc = await AdminModel.findOne({ resetTokenHash: tokenHash });
       return doc ? mapDoc<AdminRecord>(doc) : null;
+    }
+    if (env.mongodbUri || isProductionEnvironment()) {
+      const err = new Error('MongoDB connection unavailable. Admin records are fetched from MongoDB only.') as Error & { status: number };
+      err.status = 503;
+      throw err;
     }
     return readLocalStore().admins.find((a) => a.resetTokenHash === tokenHash) || null;
   },
@@ -254,6 +275,11 @@ export const db = {
       const doc = await AdminModel.findOne().sort({ createdAt: 1 });
       return doc ? mapDoc<AdminRecord>(doc) : null;
     }
+    if (env.mongodbUri || isProductionEnvironment()) {
+      const err = new Error('MongoDB connection unavailable. Admin records are fetched from MongoDB only.') as Error & { status: number };
+      err.status = 503;
+      throw err;
+    }
     return readLocalStore().admins[0] || null;
   },
 
@@ -261,14 +287,19 @@ export const db = {
     if (isMongoConnected()) {
       const existingCount = await AdminModel.countDocuments();
       if (existingCount > 0) {
-        throw new Error('Only one administrator account is permitted.');
+        throw createConflictError('Only one administrator account is permitted.');
       }
       const doc = await AdminModel.create({ ...payload, singletonKey: 'primary-admin' });
       return mapDoc<AdminRecord>(doc);
     }
+    if (env.mongodbUri || isProductionEnvironment()) {
+      const err = new Error('MongoDB connection unavailable. Admin account must be created and stored in MongoDB.') as Error & { status: number };
+      err.status = 503;
+      throw err;
+    }
     const store = readLocalStore();
     if (store.admins.length > 0) {
-      throw new Error('Only one administrator account is permitted.');
+      throw createConflictError('Only one administrator account is permitted.');
     }
     const now = new Date().toISOString();
     const record: AdminRecord = { ...payload, id: generateId('adm'), createdAt: now, updatedAt: now };
@@ -282,6 +313,11 @@ export const db = {
       if (!mongoose.Types.ObjectId.isValid(id)) return null;
       const doc = await AdminModel.findByIdAndUpdate(id, { $set: patch }, { new: true });
       return doc ? mapDoc<AdminRecord>(doc) : null;
+    }
+    if (env.mongodbUri || isProductionEnvironment()) {
+      const err = new Error('MongoDB connection unavailable. Admin updates must be saved to MongoDB.') as Error & { status: number };
+      err.status = 503;
+      throw err;
     }
     const store = readLocalStore();
     const index = store.admins.findIndex((a) => a.id === id);

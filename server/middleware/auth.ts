@@ -1,6 +1,7 @@
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
+import { ensureDatabaseConnected } from '../config/db.js';
 import {
   env,
   isHostAllowed,
@@ -14,6 +15,8 @@ import { db } from '../services/dataStore.js';
 import { stripDangerousKeys } from '../validators/input.js';
 
 export const SESSION_COOKIE_NAME = 'webz_admin_session';
+
+const MAX_FALLBACK_RATE_BUCKETS = 5000;
 
 export interface AuthenticatedRequest extends Request {
   admin?: {
@@ -37,14 +40,38 @@ function resolveClientIp(req: Request): string {
   return String(ip).replace(/^::ffff:/, '').trim().slice(0, 64) || '0.0.0.0';
 }
 
-const devRateBuckets = new Map<string, { count: number; resetAt: number }>();
+const fallbackRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function incrementFallbackBucket(key: string, nowMs: number, resetAtMs: number): number {
+  if (fallbackRateBuckets.size >= MAX_FALLBACK_RATE_BUCKETS) {
+    for (const [k, v] of fallbackRateBuckets.entries()) {
+      if (v.resetAt <= nowMs) fallbackRateBuckets.delete(k);
+    }
+    while (fallbackRateBuckets.size >= MAX_FALLBACK_RATE_BUCKETS) {
+      const oldestKey = fallbackRateBuckets.keys().next().value;
+      if (!oldestKey) break;
+      fallbackRateBuckets.delete(oldestKey);
+    }
+  }
+  const existing = fallbackRateBuckets.get(key);
+  if (!existing || existing.resetAt <= nowMs) {
+    fallbackRateBuckets.set(key, { count: 1, resetAt: resetAtMs });
+    return 1;
+  }
+  existing.count += 1;
+  return existing.count;
+}
+
+function isDuplicateKeyError(err: unknown): boolean {
+  const candidate = err as { code?: unknown; cause?: { code?: unknown } } | null | undefined;
+  return candidate?.code === 11000 || candidate?.cause?.code === 11000;
+}
 
 function createDistributedRateLimiter(options: {
   prefix: string;
   windowMs: number;
   max: number;
   message: string;
-  failClosed: boolean;
 }): RequestHandler {
   return async (req: Request, res: Response, next: NextFunction) => {
     const clientIp = resolveClientIp(req);
@@ -58,32 +85,51 @@ function createDistributedRateLimiter(options: {
 
     try {
       let count = 0;
+
+      if (env.mongodbUri && mongoose.connection.readyState !== 1) {
+        await ensureDatabaseConnected();
+      }
+
       if (mongoose.connection.readyState === 1) {
-        const doc = (await RateLimitBucketModel.findOneAndUpdate(
-          { key },
-          {
-            $inc: { count: 1 },
-            $setOnInsert: { resetAt: resetAtDate },
-          },
-          { upsert: true, new: true }
-        ).lean()) as { count: number } | null;
-        count = doc?.count ?? 1;
-      } else if (!isProductionEnvironment()) {
-        if (devRateBuckets.size > 5000) {
-          for (const [k, v] of devRateBuckets.entries()) {
-            if (v.resetAt <= nowMs) devRateBuckets.delete(k);
+        try {
+          const doc = (await RateLimitBucketModel.findOneAndUpdate(
+            { key },
+            {
+              $inc: { count: 1 },
+              $setOnInsert: { resetAt: resetAtDate },
+            },
+            { upsert: true, new: true }
+          ).lean()) as { count?: number } | null;
+          count = typeof doc?.count === 'number' ? doc.count : incrementFallbackBucket(key, nowMs, resetAtMs);
+        } catch (mongoErr) {
+          if (isDuplicateKeyError(mongoErr)) {
+            try {
+              const retried = (await RateLimitBucketModel.findOneAndUpdate(
+                { key },
+                { $inc: { count: 1 } },
+                { new: true }
+              ).lean()) as { count?: number } | null;
+              count =
+                typeof retried?.count === 'number'
+                  ? retried.count
+                  : incrementFallbackBucket(key, nowMs, resetAtMs);
+            } catch (retryErr) {
+              console.warn(
+                '[RateLimiter] Retry failed, using in-memory fallback:',
+                (retryErr as Error)?.name || 'StorageError'
+              );
+              count = incrementFallbackBucket(key, nowMs, resetAtMs);
+            }
+          } else {
+            console.warn(
+              '[RateLimiter] MongoDB bucket unavailable, using in-memory fallback:',
+              (mongoErr as Error)?.name || 'StorageError'
+            );
+            count = incrementFallbackBucket(key, nowMs, resetAtMs);
           }
         }
-        const existing = devRateBuckets.get(key);
-        if (!existing || existing.resetAt <= nowMs) {
-          devRateBuckets.set(key, { count: 1, resetAt: resetAtMs });
-          count = 1;
-        } else {
-          existing.count += 1;
-          count = existing.count;
-        }
       } else {
-        throw new Error('Distributed rate-limit storage unavailable.');
+        count = incrementFallbackBucket(key, nowMs, resetAtMs);
       }
 
       const remaining = Math.max(0, options.max - count);
@@ -98,9 +144,12 @@ function createDistributedRateLimiter(options: {
       }
       next();
     } catch (err) {
-      console.error('[RateLimiter Error]:', (err as Error).name || 'StorageError');
-      if (options.failClosed) {
-        res.status(503).json({ message: 'Service temporarily unavailable. Please try again shortly.' });
+      console.error('[RateLimiter Error]:', (err as Error)?.name || 'StorageError');
+      const count = incrementFallbackBucket(key, nowMs, resetAtMs);
+      if (count > options.max) {
+        const retryAfterSec = Math.max(1, Math.ceil((resetAtMs - nowMs) / 1000));
+        res.setHeader('Retry-After', String(retryAfterSec));
+        res.status(429).json({ message: options.message });
         return;
       }
       next();
@@ -112,7 +161,6 @@ export const authLimiter = createDistributedRateLimiter({
   prefix: 'auth',
   windowMs: 15 * 60 * 1000,
   max: 25,
-  failClosed: true,
   message: 'Too many authentication attempts. Please try again in 15 minutes.',
 });
 
@@ -120,7 +168,6 @@ export const forgotPasswordLimiter = createDistributedRateLimiter({
   prefix: 'forgot',
   windowMs: 15 * 60 * 1000,
   max: 10,
-  failClosed: true,
   message: 'Too many password reset requests. Please try again in 15 minutes.',
 });
 
@@ -128,7 +175,6 @@ export const enquiryLimiter = createDistributedRateLimiter({
   prefix: 'enquiry',
   windowMs: 15 * 60 * 1000,
   max: 15,
-  failClosed: isProductionEnvironment(),
   message: 'Too many enquiries submitted from this address. Please try again shortly.',
 });
 
@@ -241,6 +287,10 @@ export async function verifyAdminSessionFromRequest(req: Request): Promise<{
       name: string;
       ver?: number;
     };
+
+    if (env.mongodbUri && mongoose.connection.readyState !== 1) {
+      await ensureDatabaseConnected();
+    }
 
     const admin = await db.findAdminById(decoded.sub);
     if (!admin) {
