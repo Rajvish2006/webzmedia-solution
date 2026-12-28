@@ -66,27 +66,47 @@ export async function submitEnquiry(req: Request, res: Response): Promise<void> 
   }
 
   const year = new Date().getFullYear();
-  const suffix = crypto.randomInt(1000, 9999);
-  const enquiryCode = `ENQ-${year}-${suffix}`;
+  const makeCode = () => `ENQ-${year}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
-  const created = await db.createEnquiry({
-    enquiryCode,
-    name,
-    email,
-    phone,
-    company,
-    service,
-    budget,
-    message,
-    status: 'New',
-    adminNotes: '',
-    emailDispatched: false,
-  });
+  let created;
+  try {
+    created = await db.createEnquiry({
+      enquiryCode: makeCode(),
+      name,
+      email,
+      phone,
+      company,
+      service,
+      budget,
+      message,
+      status: 'New',
+      adminNotes: '',
+      emailDispatched: false,
+    });
+  } catch (err) {
+    if ((err as { code?: number })?.code === 11000) {
+      created = await db.createEnquiry({
+        enquiryCode: makeCode(),
+        name,
+        email,
+        phone,
+        company,
+        service,
+        budget,
+        message,
+        status: 'New',
+        adminNotes: '',
+        emailDispatched: false,
+      });
+    } else {
+      throw err;
+    }
+  }
 
   const settings = await db.getSettings();
   const emailResult = await sendEnquiryEmails(created, settings.email, settings.companyName);
   if (emailResult.sent) {
-    await db.updateEnquiry(created.id, { emailDispatched: true });
+    await db.updateEnquiry(created.id, { emailDispatched: true }).catch(() => {});
     created.emailDispatched = true;
   }
 
@@ -176,9 +196,15 @@ export async function replyToEnquiry(req: Request, res: Response): Promise<void>
   });
 
   if (!result.sent) {
-    res.status(400).json({
-      message:
-        'Email provider is not configured yet. Set RESEND_API_KEY or EMAIL_HOST/EMAIL_USER/EMAIL_PASSWORD in your environment variables.',
+    if (result.reason === 'email_not_configured') {
+      res.status(400).json({
+        message:
+          'Email provider is not configured yet. Set RESEND_API_KEY or EMAIL_HOST/EMAIL_USER/EMAIL_PASSWORD in your environment variables.',
+      });
+      return;
+    }
+    res.status(502).json({
+      message: 'Failed to send reply email through the configured provider. Please verify email credentials and sender domain.',
     });
     return;
   }
@@ -213,9 +239,15 @@ export async function dispatchTestEmail(req: Request, res: Response): Promise<vo
   const settings = await db.getSettings();
   const result = await sendTestEmail(to, settings.companyName);
   if (!result.sent) {
-    res.status(400).json({
-      message:
-        'Email delivery is not configured yet. Add RESEND_API_KEY or SMTP settings in your environment variables.',
+    if (result.reason === 'email_not_configured') {
+      res.status(400).json({
+        message:
+          'Email delivery is not configured yet. Add RESEND_API_KEY or SMTP settings in your environment variables.',
+      });
+      return;
+    }
+    res.status(502).json({
+      message: 'Email delivery failed through the configured provider. Please verify API keys, SMTP credentials, and sender domain.',
     });
     return;
   }

@@ -9,6 +9,27 @@
   },
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        }
+      ]
+    },
+    {
       "source": "/assets/(.*)",
       "headers": [
         {
@@ -45,7 +66,7 @@
       "destination": "/api?__vercel_path=/api/$1"
     },
     {
-      "source": "/((?!api(?:/|$)|assets/|src/assets/|uploads/|favicon\\.svg|robots\\.txt|sitemap\\.xml).*)",
+      "source": "/((?!api(?:/|$)|assets/|src/assets/|uploads/|favicon\\.svg|ga-init\\.js|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/api?__vercel_path=/api/ssr&__path=/$1"
     }
   ]

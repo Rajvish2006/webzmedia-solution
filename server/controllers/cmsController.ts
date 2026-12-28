@@ -4,6 +4,7 @@ import { db } from '../services/dataStore.js';
 import { storeUploadedImage } from '../services/mediaService.js';
 import {
   isSafeMediaOrLinkUrl,
+  isValidEmail,
   parseOptionalIsoDate,
   sanitizeRichText,
   sanitizeString,
@@ -15,6 +16,12 @@ function cleanArray(input: unknown): string[] {
   return input.map((v) => sanitizeString(v, 300)).filter(Boolean);
 }
 
+function clampOrder(input: unknown): number {
+  const num = Number(input);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(-10000, Math.min(10000, Math.trunc(num)));
+}
+
 function setPublicCacheHeaders(res: Response): void {
   res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
 }
@@ -24,12 +31,16 @@ function wantsPagination(req: Request): boolean {
 }
 
 function sendMutationError(res: Response, error: unknown, duplicateMessage: string): void {
-  const err = error as { code?: number; status?: number; message?: string };
+  const err = error as { code?: number; status?: number; name?: string };
+  if (err?.status === 503 || err?.name === 'MongooseServerSelectionError' || err?.name === 'MongoNetworkError') {
+    res.status(503).json({ message: 'Database connection unavailable. Please try again shortly.' });
+    return;
+  }
   if (err?.code === 11000 || err?.status === 409) {
     res.status(409).json({ message: duplicateMessage });
     return;
   }
-  res.status(400).json({ message: err?.message || 'Unable to save record.' });
+  res.status(400).json({ message: 'Unable to save record. Please verify your input.' });
 }
 
 // ---------------- Dashboard Stats ----------------
@@ -98,7 +109,7 @@ export async function createService(req: Request, res: Response): Promise<void> 
       features: cleanArray(req.body.features),
       deliverables: cleanArray(req.body.deliverables),
       status: req.body.status === 'inactive' ? 'inactive' : 'active',
-      order: Number(req.body.order) || 0,
+      order: clampOrder(req.body.order),
       seo: {
         metaTitle: sanitizeString(req.body.seo?.metaTitle, 140),
         metaDescription: sanitizeString(req.body.seo?.metaDescription, 300),
@@ -130,7 +141,7 @@ export async function updateService(req: Request, res: Response): Promise<void> 
   if (req.body.features !== undefined) patch.features = cleanArray(req.body.features);
   if (req.body.deliverables !== undefined) patch.deliverables = cleanArray(req.body.deliverables);
   if (req.body.status !== undefined) patch.status = req.body.status === 'inactive' ? 'inactive' : 'active';
-  if (req.body.order !== undefined) patch.order = Number(req.body.order) || 0;
+  if (req.body.order !== undefined) patch.order = clampOrder(req.body.order);
   if (req.body.seo !== undefined) {
     patch.seo = {
       metaTitle: sanitizeString(req.body.seo?.metaTitle, 140),
@@ -186,44 +197,64 @@ export async function createPricing(req: Request, res: Response): Promise<void> 
   const title = sanitizeString(req.body.title, 120);
   const category = sanitizeString(req.body.category, 80);
   const price = Number(req.body.price);
+  const rawDiscount = req.body.discountedPrice;
   const discountedPrice =
-    req.body.discountedPrice !== undefined && req.body.discountedPrice !== '' && req.body.discountedPrice !== null
-      ? Number(req.body.discountedPrice)
-      : null;
+    rawDiscount !== undefined && rawDiscount !== '' && rawDiscount !== null ? Number(rawDiscount) : null;
   const duration = sanitizeString(req.body.duration, 60) || 'Per Month';
   const description = sanitizeString(req.body.description, 400);
 
-  if (!title || !category || Number.isNaN(price) || price < 0) {
-    res.status(400).json({ message: 'Package title, category, and valid price are required.' });
+  if (!title || !category || !Number.isFinite(price) || price < 0) {
+    res.status(400).json({ message: 'Package title, category, and valid non-negative price are required.' });
+    return;
+  }
+  if (discountedPrice !== null && (!Number.isFinite(discountedPrice) || discountedPrice < 0 || discountedPrice > price)) {
+    res.status(400).json({ message: 'Discounted price must be a finite number between 0 and the regular price.' });
     return;
   }
 
-  const created = await db.createPricing({
-    title,
-    category,
-    price,
-    discountedPrice,
-    currency: sanitizeString(req.body.currency, 10) || 'INR',
-    duration,
-    description,
-    features: cleanArray(req.body.features),
-    isPopular: Boolean(req.body.isPopular),
-    status: req.body.status === 'inactive' ? 'inactive' : 'active',
-    order: Number(req.body.order) || 0,
-  });
-  res.status(201).json(created);
+  try {
+    const created = await db.createPricing({
+      title,
+      category,
+      price,
+      discountedPrice,
+      currency: sanitizeString(req.body.currency, 10) || 'INR',
+      duration,
+      description,
+      features: cleanArray(req.body.features),
+      isPopular: Boolean(req.body.isPopular),
+      status: req.body.status === 'inactive' ? 'inactive' : 'active',
+      order: clampOrder(req.body.order),
+    });
+    res.status(201).json(created);
+  } catch (error) {
+    sendMutationError(res, error, 'A pricing package with these details already exists.');
+  }
 }
 
 export async function updatePricing(req: Request, res: Response): Promise<void> {
   const patch: Record<string, unknown> = {};
   if (req.body.title !== undefined) patch.title = sanitizeString(req.body.title, 120);
   if (req.body.category !== undefined) patch.category = sanitizeString(req.body.category, 80);
-  if (req.body.price !== undefined) patch.price = Math.max(0, Number(req.body.price) || 0);
+  if (req.body.price !== undefined) {
+    const p = Number(req.body.price);
+    if (!Number.isFinite(p) || p < 0) {
+      res.status(400).json({ message: 'Price must be a valid non-negative number.' });
+      return;
+    }
+    patch.price = p;
+  }
   if (req.body.discountedPrice !== undefined) {
-    patch.discountedPrice =
-      req.body.discountedPrice === '' || req.body.discountedPrice === null
-        ? null
-        : Math.max(0, Number(req.body.discountedPrice) || 0);
+    if (req.body.discountedPrice === '' || req.body.discountedPrice === null) {
+      patch.discountedPrice = null;
+    } else {
+      const dp = Number(req.body.discountedPrice);
+      if (!Number.isFinite(dp) || dp < 0) {
+        res.status(400).json({ message: 'Discounted price must be a valid non-negative number.' });
+        return;
+      }
+      patch.discountedPrice = dp;
+    }
   }
   if (req.body.currency !== undefined) patch.currency = sanitizeString(req.body.currency, 10) || 'INR';
   if (req.body.duration !== undefined) patch.duration = sanitizeString(req.body.duration, 60);
@@ -231,14 +262,18 @@ export async function updatePricing(req: Request, res: Response): Promise<void> 
   if (req.body.features !== undefined) patch.features = cleanArray(req.body.features);
   if (req.body.isPopular !== undefined) patch.isPopular = Boolean(req.body.isPopular);
   if (req.body.status !== undefined) patch.status = req.body.status === 'inactive' ? 'inactive' : 'active';
-  if (req.body.order !== undefined) patch.order = Number(req.body.order) || 0;
+  if (req.body.order !== undefined) patch.order = clampOrder(req.body.order);
 
-  const updated = await db.updatePricing(String(req.params.id), patch);
-  if (!updated) {
-    res.status(404).json({ message: 'Pricing package not found.' });
-    return;
+  try {
+    const updated = await db.updatePricing(String(req.params.id), patch);
+    if (!updated) {
+      res.status(404).json({ message: 'Pricing package not found.' });
+      return;
+    }
+    res.json(updated);
+  } catch (error) {
+    sendMutationError(res, error, 'Unable to update pricing package.');
   }
-  res.json(updated);
 }
 
 export async function deletePricing(req: Request, res: Response): Promise<void> {
@@ -608,7 +643,14 @@ export async function updateSettings(req: Request, res: Response): Promise<void>
   }
   if (req.body.phone !== undefined) patch.phone = sanitizeString(req.body.phone, 40);
   if (req.body.whatsappNumber !== undefined) patch.whatsappNumber = sanitizeString(req.body.whatsappNumber, 40);
-  if (req.body.email !== undefined) patch.email = sanitizeString(req.body.email, 140);
+  if (req.body.email !== undefined) {
+    const email = sanitizeString(req.body.email, 140).toLowerCase();
+    if (email && !isValidEmail(email)) {
+      res.status(400).json({ message: 'Invalid contact email address.' });
+      return;
+    }
+    patch.email = email;
+  }
   if (req.body.address !== undefined) patch.address = sanitizeString(req.body.address, 300);
   if (req.body.mapsUrl !== undefined) {
     const mapsUrl = sanitizeString(req.body.mapsUrl, 600);
@@ -670,7 +712,14 @@ export async function updateSettings(req: Request, res: Response): Promise<void>
     if (sc.defaultTitle !== undefined) seo.defaultTitle = sanitizeString(sc.defaultTitle, 160);
     if (sc.defaultDescription !== undefined) seo.defaultDescription = sanitizeString(sc.defaultDescription, 320);
     if (sc.keywords !== undefined) seo.keywords = sanitizeString(sc.keywords, 500);
-    if (sc.googleAnalyticsId !== undefined) seo.googleAnalyticsId = sanitizeString(sc.googleAnalyticsId, 40);
+    if (sc.googleAnalyticsId !== undefined) {
+      const gaId = sanitizeString(sc.googleAnalyticsId, 40);
+      if (gaId && !/^G-[A-Z0-9]{4,20}$/i.test(gaId)) {
+        res.status(400).json({ message: 'Google Analytics ID must match format G-XXXXXXXXXX.' });
+        return;
+      }
+      seo.googleAnalyticsId = gaId;
+    }
     if (sc.googleSearchConsoleTag !== undefined) {
       seo.googleSearchConsoleTag = sanitizeString(sc.googleSearchConsoleTag, 200);
     }
@@ -692,6 +741,14 @@ export async function uploadImage(req: Request, res: Response): Promise<void> {
     const result = await storeUploadedImage(req.file);
     res.status(201).json(result);
   } catch (error) {
-    res.status(400).json({ message: (error as Error).message });
+    const msg = error instanceof Error ? error.message : '';
+    const isSafeValidationMessage =
+      /^(Image size must be|Unsupported file extension|Unsupported or invalid image format|Persistent media storage is not configured|Invalid destination path)/i.test(
+        msg
+      );
+    if (!isSafeValidationMessage) {
+      console.error('[Upload Error]:', error instanceof Error ? error.name : 'UploadError');
+    }
+    res.status(400).json({ message: isSafeValidationMessage ? msg : 'Image upload failed. Please try again.' });
   }
 }

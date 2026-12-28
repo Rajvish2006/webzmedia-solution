@@ -39,6 +39,60 @@ async function startServer() {
       }
     });
 
+    app.use((req, res, next) => {
+      const rawUrl = String(req.originalUrl || req.url || '');
+      let decoded = '';
+      try {
+        decoded = decodeURIComponent(req.path || '');
+      } catch {
+        res.status(400).json({ message: 'Invalid URL encoding.' });
+        return;
+      }
+      if (
+        rawUrl.includes('..') ||
+        rawUrl.includes('\\') ||
+        /%2e/i.test(rawUrl) ||
+        /%5c/i.test(rawUrl)
+      ) {
+        res.status(400).json({ message: 'Invalid path.' });
+        return;
+      }
+      const normalized = path.posix.normalize(decoded).toLowerCase();
+      const blockedPrefixes = [
+        '/data/',
+        '/server/',
+        '/scripts/',
+        '/tests/',
+        '/dist/',
+        '/dist-server/',
+        '/.env',
+        '/.git',
+        '/.github/',
+      ];
+      const blockedExact = new Set([
+        '/data',
+        '/server',
+        '/scripts',
+        '/tests',
+        '/package.json',
+        '/package-lock.json',
+        '/bun.lock',
+        '/tsconfig.json',
+        '/vite.config.ts',
+        '/eslint.config.mjs',
+        '/firebase-applet-config.json',
+        '/firebase-blueprint.json',
+        '/draft_firestore.rules',
+        '/server.ts',
+        '/vercel.json',
+      ]);
+      if (blockedExact.has(normalized) || blockedPrefixes.some((prefix) => normalized.startsWith(prefix))) {
+        res.status(404).end();
+        return;
+      }
+      next();
+    });
+
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');

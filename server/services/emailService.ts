@@ -35,6 +35,9 @@ function createTransporter() {
     host: env.email.host,
     port: env.email.port,
     secure: env.email.port === 465,
+    connectionTimeout: 8_000,
+    greetingTimeout: 8_000,
+    socketTimeout: 10_000,
     auth: {
       user: env.email.user,
       pass: env.email.password,
@@ -58,6 +61,7 @@ async function dispatchEmail(options: {
     try {
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
+        signal: AbortSignal.timeout(8_000),
         headers: {
           Authorization: `Bearer ${env.email.resendApiKey}`,
           'Content-Type': 'application/json',

@@ -57,7 +57,18 @@ function generateId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
+function assertLocalStoreAllowed(): void {
+  if (isProductionEnvironment()) {
+    const err = new Error(
+      'Database connection unavailable. Local JSON storage fallback is disabled in production.'
+    ) as Error & { status: number };
+    err.status = 503;
+    throw err;
+  }
+}
+
 function readLocalStore(): LocalStoreData {
+  assertLocalStoreAllowed();
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
@@ -80,6 +91,7 @@ function readLocalStore(): LocalStoreData {
 }
 
 function writeLocalStore(data: LocalStoreData): void {
+  assertLocalStoreAllowed();
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
@@ -144,6 +156,12 @@ export async function ensureSeeded(): Promise<void> {
       );
     }
     return;
+  }
+
+  if (isProductionEnvironment()) {
+    const err = new Error('MongoDB connection unavailable for seeding in production.') as Error & { status: number };
+    err.status = 503;
+    throw err;
   }
 
   const store = readLocalStore();

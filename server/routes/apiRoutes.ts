@@ -55,10 +55,13 @@ import { getDatabaseHealthStatus } from '../config/db.js';
 import {
   asyncHandler,
   authLimiter,
+  captchaLimiter,
   enquiryLimiter,
   forgotPasswordLimiter,
+  publicApiLimiter,
   requireAdminAuth,
   setNoStoreHeaders,
+  uploadLimiter,
 } from '../middleware/auth.js';
 
 const upload = multer({
@@ -68,6 +71,7 @@ const upload = multer({
 
 export function createApiRouter(_initialDbMode?: 'mongodb' | 'local-store'): Router {
   const router = Router();
+  router.use(publicApiLimiter);
 
   // Live Health Check (never exposes connection strings, hostnames, or credentials)
   router.get('/health', (_req, res) => {
@@ -78,6 +82,7 @@ export function createApiRouter(_initialDbMode?: 'mongodb' | 'local-store'): Rou
       database: dbHealth.database,
       connected: dbHealth.connected,
       state: dbHealth.state,
+      reason: dbHealth.reason,
       timestamp: new Date().toISOString(),
     });
   });
@@ -110,7 +115,7 @@ export function createApiRouter(_initialDbMode?: 'mongodb' | 'local-store'): Rou
   router.delete('/pricing/:id', requireAdminAuth, asyncHandler(deletePricing));
 
   // Enquiries & Outbound Email Services
-  router.get('/enquiries/captcha', asyncHandler(getCaptcha));
+  router.get('/enquiries/captcha', captchaLimiter, asyncHandler(getCaptcha));
   router.post('/enquiries', enquiryLimiter, asyncHandler(submitEnquiry));
   router.get('/enquiries', requireAdminAuth, asyncHandler(listEnquiries));
   router.get('/enquiries/:id', requireAdminAuth, asyncHandler(getEnquiryById));
@@ -145,7 +150,7 @@ export function createApiRouter(_initialDbMode?: 'mongodb' | 'local-store'): Rou
   router.put('/settings', requireAdminAuth, asyncHandler(updateSettings));
 
   // Media Uploads
-  router.post('/upload', requireAdminAuth, upload.single('image'), asyncHandler(uploadImage));
+  router.post('/upload', requireAdminAuth, uploadLimiter, upload.single('image'), asyncHandler(uploadImage));
 
   // Structured JSON 404 for unmatched /api/* routes
   router.use((_req, res) => {

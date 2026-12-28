@@ -4,6 +4,14 @@ import { ensureCloudSeeded } from '../services/dataStore.js';
 
 export type DatabaseMode = 'mongodb' | 'local-store';
 export type DatabaseConnectionState = 'connected' | 'connecting' | 'disconnecting' | 'disconnected';
+export type DatabaseErrorReason =
+  | 'none'
+  | 'not_configured'
+  | 'invalid_uri_format'
+  | 'auth_failed'
+  | 'network_or_ip_blocked'
+  | 'timeout'
+  | 'connection_error';
 
 interface MongooseCache {
   conn: typeof mongoose | null;
@@ -12,6 +20,7 @@ interface MongooseCache {
   seeded: boolean;
   listenersAttached: boolean;
   lastFailureAt: number;
+  lastErrorReason: DatabaseErrorReason;
 }
 
 const RECONNECT_COOLDOWN_MS = 10_000;
@@ -30,8 +39,29 @@ const cache: MongooseCache = globalForMongoose.__webzMongooseCache || {
   seeded: false,
   listenersAttached: false,
   lastFailureAt: 0,
+  lastErrorReason: env.mongodbUri ? 'none' : 'not_configured',
 };
 globalForMongoose.__webzMongooseCache = cache;
+
+function classifySafeErrorReason(error: unknown): DatabaseErrorReason {
+  const err = error as { name?: unknown; code?: unknown } | null | undefined;
+  const name = typeof err?.name === 'string' ? err.name : '';
+  const code = err?.code;
+  if (name === 'MongoParseError') return 'invalid_uri_format';
+  if (code === 18 || code === 8000 || name === 'MongoServerError' && (code === 18 || code === 8000)) {
+    return 'auth_failed';
+  }
+  if (name === 'MongoTimeoutError') return 'timeout';
+  if (
+    name === 'MongooseServerSelectionError' ||
+    name === 'MongoNetworkError' ||
+    name === 'MongoNetworkTimeoutError' ||
+    name === 'MongoServerSelectionError'
+  ) {
+    return 'network_or_ip_blocked';
+  }
+  return 'connection_error';
+}
 
 function formatSafeErrorTag(error: unknown): string {
   const err = error as { name?: unknown; code?: unknown } | null | undefined;
@@ -47,6 +77,7 @@ function attachConnectionListeners(): void {
 
   mongoose.connection.on('connected', () => {
     cache.lastFailureAt = 0;
+    cache.lastErrorReason = 'none';
   });
 
   mongoose.connection.on('disconnected', () => {
@@ -55,6 +86,7 @@ function attachConnectionListeners(): void {
   });
 
   mongoose.connection.on('error', (error: unknown) => {
+    cache.lastErrorReason = classifySafeErrorReason(error);
     console.error('[DB] MongoDB connection error:', formatSafeErrorTag(error));
   });
 }
@@ -99,6 +131,7 @@ async function openMongoConnection(): Promise<typeof mongoose> {
       cache.promise = null;
       cache.conn = null;
       cache.lastFailureAt = Date.now();
+      cache.lastErrorReason = classifySafeErrorReason(err);
       throw err;
     });
   }
@@ -106,6 +139,7 @@ async function openMongoConnection(): Promise<typeof mongoose> {
   const conn = await cache.promise;
   cache.conn = conn;
   cache.lastFailureAt = 0;
+  cache.lastErrorReason = 'none';
   return conn;
 }
 
@@ -113,6 +147,7 @@ export function getDatabaseHealthStatus(): {
   database: DatabaseMode;
   connected: boolean;
   state: DatabaseConnectionState;
+  reason: DatabaseErrorReason;
 } {
   const readyState = mongoose.connection.readyState;
   const stateMap: Record<number, DatabaseConnectionState> = {
@@ -123,10 +158,16 @@ export function getDatabaseHealthStatus(): {
   };
   const state = stateMap[readyState] || 'disconnected';
   const connected = readyState === 1;
+  const reason: DatabaseErrorReason = connected
+    ? 'none'
+    : !env.mongodbUri
+      ? 'not_configured'
+      : cache.lastErrorReason;
   return {
     database: connected ? 'mongodb' : 'local-store',
     connected,
     state,
+    reason,
   };
 }
 

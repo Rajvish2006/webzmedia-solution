@@ -2,7 +2,7 @@
 import fs5 from "fs";
 import path4 from "path";
 import express2 from "express";
-import mongoose6 from "mongoose";
+import mongoose7 from "mongoose";
 import { createServer as createViteServer } from "vite";
 
 // server/app.ts
@@ -1194,7 +1194,17 @@ function isMongoConnected() {
 function generateId(prefix) {
   return `${prefix}-${crypto2.randomUUID().slice(0, 8)}`;
 }
+function assertLocalStoreAllowed() {
+  if (isProductionEnvironment()) {
+    const err = new Error(
+      "Database connection unavailable. Local JSON storage fallback is disabled in production."
+    );
+    err.status = 503;
+    throw err;
+  }
+}
 function readLocalStore() {
+  assertLocalStoreAllowed();
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
@@ -1216,6 +1226,7 @@ function readLocalStore() {
   return JSON.parse(raw);
 }
 function writeLocalStore(data) {
+  assertLocalStoreAllowed();
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
@@ -1274,6 +1285,11 @@ async function ensureSeeded() {
     }
     return;
   }
+  if (isProductionEnvironment()) {
+    const err = new Error("MongoDB connection unavailable for seeding in production.");
+    err.status = 503;
+    throw err;
+  }
   const store = readLocalStore();
   let changed = false;
   const localSlugs = new Set(store.services.map((s) => s.slug.toLowerCase()));
@@ -1323,10 +1339,15 @@ async function ensureCloudSeeded() {
   await ensureSeeded();
 }
 var db = {
-  // ---------------- Admins ----------------
+  // ---------------- Admins (MongoDB-authoritative whenever configured or in production) ----------------
   async countAdmins() {
     if (isMongoConnected()) {
       return AdminModel.countDocuments();
+    }
+    if (env.mongodbUri || isProductionEnvironment()) {
+      const err = new Error("MongoDB connection unavailable. Admin records are fetched from MongoDB only.");
+      err.status = 503;
+      throw err;
     }
     return readLocalStore().admins.length;
   },
@@ -1336,6 +1357,11 @@ var db = {
       const doc = await AdminModel.findOne({ email: normalized });
       return doc ? mapDoc(doc) : null;
     }
+    if (env.mongodbUri || isProductionEnvironment()) {
+      const err = new Error("MongoDB connection unavailable. Admin records are fetched from MongoDB only.");
+      err.status = 503;
+      throw err;
+    }
     return readLocalStore().admins.find((a) => a.email.toLowerCase() === normalized) || null;
   },
   async findAdminById(id) {
@@ -1344,12 +1370,22 @@ var db = {
       const doc = await AdminModel.findById(id);
       return doc ? mapDoc(doc) : null;
     }
+    if (env.mongodbUri || isProductionEnvironment()) {
+      const err = new Error("MongoDB connection unavailable. Admin records are fetched from MongoDB only.");
+      err.status = 503;
+      throw err;
+    }
     return readLocalStore().admins.find((a) => a.id === id) || null;
   },
   async findAdminByResetTokenHash(tokenHash) {
     if (isMongoConnected()) {
       const doc = await AdminModel.findOne({ resetTokenHash: tokenHash });
       return doc ? mapDoc(doc) : null;
+    }
+    if (env.mongodbUri || isProductionEnvironment()) {
+      const err = new Error("MongoDB connection unavailable. Admin records are fetched from MongoDB only.");
+      err.status = 503;
+      throw err;
     }
     return readLocalStore().admins.find((a) => a.resetTokenHash === tokenHash) || null;
   },
@@ -1358,20 +1394,30 @@ var db = {
       const doc = await AdminModel.findOne().sort({ createdAt: 1 });
       return doc ? mapDoc(doc) : null;
     }
+    if (env.mongodbUri || isProductionEnvironment()) {
+      const err = new Error("MongoDB connection unavailable. Admin records are fetched from MongoDB only.");
+      err.status = 503;
+      throw err;
+    }
     return readLocalStore().admins[0] || null;
   },
   async createAdmin(payload) {
     if (isMongoConnected()) {
       const existingCount = await AdminModel.countDocuments();
       if (existingCount > 0) {
-        throw new Error("Only one administrator account is permitted.");
+        throw createConflictError("Only one administrator account is permitted.");
       }
       const doc = await AdminModel.create({ ...payload, singletonKey: "primary-admin" });
       return mapDoc(doc);
     }
+    if (env.mongodbUri || isProductionEnvironment()) {
+      const err = new Error("MongoDB connection unavailable. Admin account must be created and stored in MongoDB.");
+      err.status = 503;
+      throw err;
+    }
     const store = readLocalStore();
     if (store.admins.length > 0) {
-      throw new Error("Only one administrator account is permitted.");
+      throw createConflictError("Only one administrator account is permitted.");
     }
     const now2 = (/* @__PURE__ */ new Date()).toISOString();
     const record = { ...payload, id: generateId("adm"), createdAt: now2, updatedAt: now2 };
@@ -1384,6 +1430,11 @@ var db = {
       if (!mongoose2.Types.ObjectId.isValid(id)) return null;
       const doc = await AdminModel.findByIdAndUpdate(id, { $set: patch }, { new: true });
       return doc ? mapDoc(doc) : null;
+    }
+    if (env.mongodbUri || isProductionEnvironment()) {
+      const err = new Error("MongoDB connection unavailable. Admin updates must be saved to MongoDB.");
+      err.status = 503;
+      throw err;
     }
     const store = readLocalStore();
     const index = store.admins.findIndex((a) => a.id === id);
@@ -2084,56 +2135,176 @@ var db = {
 };
 
 // server/config/db.ts
+var RECONNECT_COOLDOWN_MS = 1e4;
+var CONNECT_TIMEOUT_MS = 1e4;
+var SERVER_SELECTION_TIMEOUT_MS = 5e3;
+var SOCKET_TIMEOUT_MS = 2e4;
 var globalForMongoose = globalThis;
 var cache = globalForMongoose.__webzMongooseCache || {
   conn: null,
   promise: null,
-  seeded: false
+  seedPromise: null,
+  seeded: false,
+  listenersAttached: false,
+  lastFailureAt: 0,
+  lastErrorReason: env.mongodbUri ? "none" : "not_configured"
 };
 globalForMongoose.__webzMongooseCache = cache;
+function classifySafeErrorReason(error) {
+  const err = error;
+  const name = typeof err?.name === "string" ? err.name : "";
+  const code = err?.code;
+  if (name === "MongoParseError") return "invalid_uri_format";
+  if (code === 18 || code === 8e3 || name === "MongoServerError" && (code === 18 || code === 8e3)) {
+    return "auth_failed";
+  }
+  if (name === "MongoTimeoutError") return "timeout";
+  if (name === "MongooseServerSelectionError" || name === "MongoNetworkError" || name === "MongoNetworkTimeoutError" || name === "MongoServerSelectionError") {
+    return "network_or_ip_blocked";
+  }
+  return "connection_error";
+}
+function formatSafeErrorTag(error) {
+  const err = error;
+  const name = typeof err?.name === "string" && err.name.trim() ? err.name.trim() : "DatabaseError";
+  const code = typeof err?.code === "number" || typeof err?.code === "string" ? ` (code=${String(err.code)})` : "";
+  return `${name}${code}`;
+}
+function attachConnectionListeners() {
+  if (cache.listenersAttached) return;
+  cache.listenersAttached = true;
+  mongoose3.connection.on("connected", () => {
+    cache.lastFailureAt = 0;
+    cache.lastErrorReason = "none";
+  });
+  mongoose3.connection.on("disconnected", () => {
+    cache.conn = null;
+    cache.promise = null;
+  });
+  mongoose3.connection.on("error", (error) => {
+    cache.lastErrorReason = classifySafeErrorReason(error);
+    console.error("[DB] MongoDB connection error:", formatSafeErrorTag(error));
+  });
+}
+async function ensureSeededOnce() {
+  if (cache.seeded) return;
+  if (!cache.seedPromise) {
+    cache.seedPromise = ensureCloudSeeded().then(() => {
+      cache.seeded = true;
+    }).finally(() => {
+      cache.seedPromise = null;
+    });
+  }
+  await cache.seedPromise;
+}
+async function openMongoConnection() {
+  if (!cache.promise) {
+    const connectPromise = mongoose3.connect(env.mongodbUri, {
+      serverSelectionTimeoutMS: SERVER_SELECTION_TIMEOUT_MS,
+      connectTimeoutMS: CONNECT_TIMEOUT_MS,
+      socketTimeoutMS: SOCKET_TIMEOUT_MS,
+      maxPoolSize: 10,
+      minPoolSize: 1,
+      retryWrites: true
+    });
+    const timeoutPromise = new Promise((_resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(Object.assign(new Error("MongoDB connection timed out."), { name: "MongoTimeoutError" }));
+      }, CONNECT_TIMEOUT_MS + 1e3);
+      if (typeof timer.unref === "function") timer.unref();
+      connectPromise.then(
+        () => clearTimeout(timer),
+        () => clearTimeout(timer)
+      );
+    });
+    cache.promise = Promise.race([connectPromise, timeoutPromise]).catch((err) => {
+      cache.promise = null;
+      cache.conn = null;
+      cache.lastFailureAt = Date.now();
+      cache.lastErrorReason = classifySafeErrorReason(err);
+      throw err;
+    });
+  }
+  const conn = await cache.promise;
+  cache.conn = conn;
+  cache.lastFailureAt = 0;
+  cache.lastErrorReason = "none";
+  return conn;
+}
+function getDatabaseHealthStatus() {
+  const readyState = mongoose3.connection.readyState;
+  const stateMap = {
+    0: "disconnected",
+    1: "connected",
+    2: "connecting",
+    3: "disconnecting"
+  };
+  const state = stateMap[readyState] || "disconnected";
+  const connected = readyState === 1;
+  const reason = connected ? "none" : !env.mongodbUri ? "not_configured" : cache.lastErrorReason;
+  return {
+    database: connected ? "mongodb" : "local-store",
+    connected,
+    state,
+    reason
+  };
+}
 async function connectDatabase() {
+  mongoose3.set("bufferCommands", false);
+  attachConnectionListeners();
   validateProductionSecurityEnv();
   if (env.mongodbUri) {
     if (mongoose3.connection.readyState === 1) {
-      if (!cache.seeded) {
-        await ensureCloudSeeded();
-        cache.seeded = true;
+      try {
+        await ensureSeededOnce();
+      } catch (err) {
+        console.warn("[DB] Seed check deferred:", formatSafeErrorTag(err));
       }
       return { mode: "mongodb" };
     }
     try {
-      if (!cache.promise) {
-        cache.promise = mongoose3.connect(env.mongodbUri, {
-          serverSelectionTimeoutMS: 5e3,
-          connectTimeoutMS: 1e4,
-          socketTimeoutMS: 2e4,
-          maxPoolSize: 10,
-          minPoolSize: 1,
-          retryWrites: true
-        });
-      }
-      cache.conn = await cache.promise;
-      if (!cache.seeded) {
-        await ensureCloudSeeded();
-        cache.seeded = true;
+      await openMongoConnection();
+      try {
+        await ensureSeededOnce();
+      } catch (err) {
+        console.warn("[DB] Initial seed deferred:", formatSafeErrorTag(err));
       }
       return { mode: "mongodb" };
     } catch (error) {
-      cache.promise = null;
-      cache.conn = null;
+      const safeTag = formatSafeErrorTag(error);
       if (isProductionEnvironment()) {
-        throw new Error(`MongoDB connection failed in production: ${error.message}`);
+        throw new Error(`MongoDB connection failed in production: ${safeTag}`);
       }
-      console.error("[DB] MongoDB connection failed in development, falling back to local store:", error.message);
+      console.error(`[DB] MongoDB connection failed in development, falling back to local store: ${safeTag}`);
     }
   } else if (isProductionEnvironment()) {
     throw new Error("MONGODB_URI is required in production.");
   }
-  await ensureCloudSeeded();
+  await ensureSeededOnce();
   return { mode: "local-store" };
+}
+async function ensureDatabaseConnected() {
+  if (!env.mongodbUri) return false;
+  if (mongoose3.connection.readyState === 1) return true;
+  mongoose3.set("bufferCommands", false);
+  attachConnectionListeners();
+  if (!cache.promise && cache.lastFailureAt > 0 && Date.now() - cache.lastFailureAt < RECONNECT_COOLDOWN_MS) {
+    return false;
+  }
+  try {
+    const conn = await openMongoConnection();
+    ensureSeededOnce().catch((err) => {
+      console.warn("[DB] Reconnect seed deferred:", formatSafeErrorTag(err));
+    });
+    return Number(conn.connection.readyState) === 1;
+  } catch (error) {
+    console.warn("[DB] Reconnect attempt failed:", formatSafeErrorTag(error));
+    return false;
+  }
 }
 
 // server/middleware/auth.ts
+import crypto3 from "crypto";
 import jwt from "jsonwebtoken";
 import mongoose4 from "mongoose";
 
@@ -2180,6 +2351,7 @@ function validatePasswordStrength(password) {
   }
   return null;
 }
+var FORBIDDEN_KEYS = /* @__PURE__ */ new Set(["__proto__", "constructor", "prototype"]);
 function stripDangerousKeys(input) {
   if (Array.isArray(input)) {
     return input.map(stripDangerousKeys);
@@ -2187,7 +2359,7 @@ function stripDangerousKeys(input) {
   if (input && typeof input === "object") {
     const clean = {};
     for (const [key, val] of Object.entries(input)) {
-      if (key.startsWith("$") || key.includes(".")) continue;
+      if (key.startsWith("$") || key.includes(".") || FORBIDDEN_KEYS.has(key)) continue;
       clean[key] = stripDangerousKeys(val);
     }
     return clean;
@@ -2221,6 +2393,7 @@ function escapeHtml(str) {
 
 // server/middleware/auth.ts
 var SESSION_COOKIE_NAME = "webz_admin_session";
+var MAX_FALLBACK_RATE_BUCKETS = 5e3;
 function asyncHandler(fn) {
   return (req, res, next) => {
     Promise.resolve(fn(req, res, next)).catch(next);
@@ -2230,7 +2403,30 @@ function resolveClientIp(req) {
   const ip = req.ip || req.socket?.remoteAddress || "0.0.0.0";
   return String(ip).replace(/^::ffff:/, "").trim().slice(0, 64) || "0.0.0.0";
 }
-var devRateBuckets = /* @__PURE__ */ new Map();
+var fallbackRateBuckets = /* @__PURE__ */ new Map();
+function incrementFallbackBucket(key, nowMs, resetAtMs) {
+  if (fallbackRateBuckets.size >= MAX_FALLBACK_RATE_BUCKETS) {
+    for (const [k, v] of fallbackRateBuckets.entries()) {
+      if (v.resetAt <= nowMs) fallbackRateBuckets.delete(k);
+    }
+    while (fallbackRateBuckets.size >= MAX_FALLBACK_RATE_BUCKETS) {
+      const oldestKey = fallbackRateBuckets.keys().next().value;
+      if (!oldestKey) break;
+      fallbackRateBuckets.delete(oldestKey);
+    }
+  }
+  const existing = fallbackRateBuckets.get(key);
+  if (!existing || existing.resetAt <= nowMs) {
+    fallbackRateBuckets.set(key, { count: 1, resetAt: resetAtMs });
+    return 1;
+  }
+  existing.count += 1;
+  return existing.count;
+}
+function isDuplicateKeyError(err) {
+  const candidate = err;
+  return candidate?.code === 11e3 || candidate?.cause?.code === 11e3;
+}
 function createDistributedRateLimiter(options) {
   return async (req, res, next) => {
     const clientIp = resolveClientIp(req);
@@ -2242,32 +2438,46 @@ function createDistributedRateLimiter(options) {
     res.setHeader("RateLimit-Limit", String(options.max));
     try {
       let count = 0;
+      if (env.mongodbUri && mongoose4.connection.readyState !== 1) {
+        await ensureDatabaseConnected();
+      }
       if (mongoose4.connection.readyState === 1) {
-        const doc = await RateLimitBucketModel.findOneAndUpdate(
-          { key },
-          {
-            $inc: { count: 1 },
-            $setOnInsert: { resetAt: resetAtDate }
-          },
-          { upsert: true, new: true }
-        ).lean();
-        count = doc?.count ?? 1;
-      } else if (!isProductionEnvironment()) {
-        if (devRateBuckets.size > 5e3) {
-          for (const [k, v] of devRateBuckets.entries()) {
-            if (v.resetAt <= nowMs) devRateBuckets.delete(k);
+        try {
+          const doc = await RateLimitBucketModel.findOneAndUpdate(
+            { key },
+            {
+              $inc: { count: 1 },
+              $setOnInsert: { resetAt: resetAtDate }
+            },
+            { upsert: true, new: true }
+          ).lean();
+          count = typeof doc?.count === "number" ? doc.count : incrementFallbackBucket(key, nowMs, resetAtMs);
+        } catch (mongoErr) {
+          if (isDuplicateKeyError(mongoErr)) {
+            try {
+              const retried = await RateLimitBucketModel.findOneAndUpdate(
+                { key },
+                { $inc: { count: 1 } },
+                { new: true }
+              ).lean();
+              count = typeof retried?.count === "number" ? retried.count : incrementFallbackBucket(key, nowMs, resetAtMs);
+            } catch (retryErr) {
+              console.warn(
+                "[RateLimiter] Retry failed, using in-memory fallback:",
+                retryErr?.name || "StorageError"
+              );
+              count = incrementFallbackBucket(key, nowMs, resetAtMs);
+            }
+          } else {
+            console.warn(
+              "[RateLimiter] MongoDB bucket unavailable, using in-memory fallback:",
+              mongoErr?.name || "StorageError"
+            );
+            count = incrementFallbackBucket(key, nowMs, resetAtMs);
           }
         }
-        const existing = devRateBuckets.get(key);
-        if (!existing || existing.resetAt <= nowMs) {
-          devRateBuckets.set(key, { count: 1, resetAt: resetAtMs });
-          count = 1;
-        } else {
-          existing.count += 1;
-          count = existing.count;
-        }
       } else {
-        throw new Error("Distributed rate-limit storage unavailable.");
+        count = incrementFallbackBucket(key, nowMs, resetAtMs);
       }
       const remaining = Math.max(0, options.max - count);
       const retryAfterSec = Math.max(1, Math.ceil((resetAtMs - nowMs) / 1e3));
@@ -2280,9 +2490,12 @@ function createDistributedRateLimiter(options) {
       }
       next();
     } catch (err) {
-      console.error("[RateLimiter Error]:", err.name || "StorageError");
-      if (options.failClosed) {
-        res.status(503).json({ message: "Service temporarily unavailable. Please try again shortly." });
+      console.error("[RateLimiter Error]:", err?.name || "StorageError");
+      const count = incrementFallbackBucket(key, nowMs, resetAtMs);
+      if (count > options.max) {
+        const retryAfterSec = Math.max(1, Math.ceil((resetAtMs - nowMs) / 1e3));
+        res.setHeader("Retry-After", String(retryAfterSec));
+        res.status(429).json({ message: options.message });
         return;
       }
       next();
@@ -2293,23 +2506,80 @@ var authLimiter = createDistributedRateLimiter({
   prefix: "auth",
   windowMs: 15 * 60 * 1e3,
   max: 25,
-  failClosed: true,
   message: "Too many authentication attempts. Please try again in 15 minutes."
 });
 var forgotPasswordLimiter = createDistributedRateLimiter({
   prefix: "forgot",
   windowMs: 15 * 60 * 1e3,
   max: 10,
-  failClosed: true,
   message: "Too many password reset requests. Please try again in 15 minutes."
 });
 var enquiryLimiter = createDistributedRateLimiter({
   prefix: "enquiry",
   windowMs: 15 * 60 * 1e3,
   max: 15,
-  failClosed: isProductionEnvironment(),
   message: "Too many enquiries submitted from this address. Please try again shortly."
 });
+var captchaLimiter = createDistributedRateLimiter({
+  prefix: "captcha",
+  windowMs: 15 * 60 * 1e3,
+  max: 30,
+  message: "Too many verification challenges requested. Please try again shortly."
+});
+var uploadLimiter = createDistributedRateLimiter({
+  prefix: "upload",
+  windowMs: 15 * 60 * 1e3,
+  max: 30,
+  message: "Too many file uploads. Please try again shortly."
+});
+var publicApiLimiter = createDistributedRateLimiter({
+  prefix: "api",
+  windowMs: 60 * 1e3,
+  max: 300,
+  message: "Too many requests. Please slow down and try again shortly."
+});
+var accountAttemptBuckets = /* @__PURE__ */ new Map();
+function hashAccountKey(scope, identifier) {
+  const digest = crypto3.createHash("sha256").update(`${scope}:${identifier.trim().toLowerCase()}`).digest("hex");
+  return `${scope}:${digest}`;
+}
+function isAccountThrottled(scope, identifier, max) {
+  const key = hashAccountKey(scope, identifier);
+  const now2 = Date.now();
+  const entry = accountAttemptBuckets.get(key);
+  if (!entry || entry.resetAt <= now2) {
+    if (entry) accountAttemptBuckets.delete(key);
+    return { throttled: false, retryAfterSec: 0 };
+  }
+  if (entry.count >= max) {
+    return { throttled: true, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now2) / 1e3)) };
+  }
+  return { throttled: false, retryAfterSec: 0 };
+}
+function recordAccountAttempt(scope, identifier, windowMs) {
+  const key = hashAccountKey(scope, identifier);
+  const now2 = Date.now();
+  if (accountAttemptBuckets.size >= MAX_FALLBACK_RATE_BUCKETS) {
+    for (const [k, v] of accountAttemptBuckets.entries()) {
+      if (v.resetAt <= now2) accountAttemptBuckets.delete(k);
+    }
+    while (accountAttemptBuckets.size >= MAX_FALLBACK_RATE_BUCKETS) {
+      const oldestKey = accountAttemptBuckets.keys().next().value;
+      if (!oldestKey) break;
+      accountAttemptBuckets.delete(oldestKey);
+    }
+  }
+  const existing = accountAttemptBuckets.get(key);
+  if (!existing || existing.resetAt <= now2) {
+    accountAttemptBuckets.set(key, { count: 1, resetAt: now2 + windowMs });
+    return 1;
+  }
+  existing.count += 1;
+  return existing.count;
+}
+function clearAccountAttempts(scope, identifier) {
+  accountAttemptBuckets.delete(hashAccountKey(scope, identifier));
+}
 function sanitizeBodyMiddleware(req, _res, next) {
   if (req.body && typeof req.body === "object") {
     req.body = stripDangerousKeys(req.body);
@@ -2387,6 +2657,9 @@ async function verifyAdminSessionFromRequest(req) {
       issuer: JWT_ISSUER,
       audience: JWT_AUDIENCE
     });
+    if (env.mongodbUri && mongoose4.connection.readyState !== 1) {
+      await ensureDatabaseConnected();
+    }
     const admin = await db.findAdminById(decoded.sub);
     if (!admin) {
       return { ok: false, status: 401, message: "Admin session is no longer valid." };
@@ -2411,7 +2684,14 @@ async function verifyAdminSessionFromRequest(req) {
         role: admin.role
       }
     };
-  } catch {
+  } catch (err) {
+    if (err?.status === 503) {
+      return {
+        ok: false,
+        status: 503,
+        message: "Database connection unavailable. Please try again shortly."
+      };
+    }
     return { ok: false, status: 401, message: "Session expired or invalid. Please sign in again." };
   }
 }
@@ -2439,9 +2719,10 @@ import { Router } from "express";
 import multer from "multer";
 
 // server/controllers/authController.ts
-import crypto3 from "crypto";
+import crypto4 from "crypto";
 import bcrypt from "bcryptjs";
 import jwt2 from "jsonwebtoken";
+import mongoose5 from "mongoose";
 
 // server/services/emailService.ts
 import nodemailer from "nodemailer";
@@ -2464,6 +2745,9 @@ function createTransporter() {
     host: env.email.host,
     port: env.email.port,
     secure: env.email.port === 465,
+    connectionTimeout: 8e3,
+    greetingTimeout: 8e3,
+    socketTimeout: 1e4,
     auth: {
       user: env.email.user,
       pass: env.email.password
@@ -2479,6 +2763,7 @@ async function dispatchEmail(options) {
     try {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
+        signal: AbortSignal.timeout(8e3),
         headers: {
           Authorization: `Bearer ${env.email.resendApiKey}`,
           "Content-Type": "application/json"
@@ -2492,13 +2777,12 @@ async function dispatchEmail(options) {
         })
       });
       if (!response.ok) {
-        const errorText = await response.text();
-        console.error("[Email/Resend] API error:", errorText);
+        console.error("[Email/Resend] API error status:", response.status);
         return { sent: false, reason: "resend_error" };
       }
       return { sent: true };
     } catch (error) {
-      console.error("[Email/Resend] Network error:", error.message);
+      console.error("[Email/Resend] Network error:", error?.name || "NetworkError");
       return { sent: false, reason: "resend_error" };
     }
   }
@@ -2513,7 +2797,7 @@ async function dispatchEmail(options) {
     });
     return { sent: true };
   } catch (error) {
-    console.error("[Email/SMTP] Failed to send email:", error.message);
+    console.error("[Email/SMTP] Failed to send email:", error?.name || "SmtpError");
     return { sent: false, reason: "smtp_error" };
   }
 }
@@ -2537,9 +2821,7 @@ function wrapBrandedEmail(companyName, title, bodyHtml) {
 async function sendEnquiryEmails(enquiry, agencyEmail, companyName) {
   const status = getEmailProviderStatus();
   if (!status.configured) {
-    console.info(
-      `[Email] Provider not configured. Enquiry ${enquiry.enquiryCode} saved for ${enquiry.email} (notify ${agencyEmail}).`
-    );
+    console.info(`[Email] Provider not configured. Enquiry ${enquiry.enquiryCode} saved.`);
     return { sent: false, reason: "email_not_configured" };
   }
   const safeCompany = escapeHtml(companyName);
@@ -2702,14 +2984,21 @@ function issueToken(admin) {
 }
 async function getAuthStatus(_req, res) {
   setNoStoreHeaders(res);
+  if (env.mongodbUri && mongoose5.connection.readyState !== 1) {
+    await ensureDatabaseConnected();
+  }
   const adminCount = await db.countAdmins();
   res.json({
     adminConfigured: adminCount > 0,
-    cloudAdminExists: adminCount > 0
+    cloudAdminExists: adminCount > 0,
+    storage: mongoose5.connection.readyState === 1 ? "mongodb" : "local-store"
   });
 }
 async function activateCloudAdmin(req, res) {
   setNoStoreHeaders(res);
+  if (env.mongodbUri && mongoose5.connection.readyState !== 1) {
+    await ensureDatabaseConnected();
+  }
   const adminCount = await db.countAdmins();
   if (adminCount > 0) {
     res.status(403).json({ message: "Single cloud admin is already registered. Please sign in." });
@@ -2750,7 +3039,16 @@ async function activateCloudAdmin(req, res) {
       }
     });
   } catch (err) {
-    res.status(403).json({ message: err.message || "Single admin is already active." });
+    const e = err;
+    if (e?.status === 503) {
+      res.status(503).json({ message: e.message || "MongoDB is temporarily unavailable. Please try again shortly." });
+      return;
+    }
+    if (e?.code === 11e3 || e?.status === 409 || /only one administrator/i.test(e?.message || "")) {
+      res.status(403).json({ message: "Single cloud admin is already registered. Please sign in." });
+      return;
+    }
+    throw err;
   }
 }
 async function loginAdmin(req, res) {
@@ -2761,6 +3059,15 @@ async function loginAdmin(req, res) {
     res.status(400).json({ message: "Email and password are required." });
     return;
   }
+  const loginThrottle = isAccountThrottled("login", email, 10);
+  if (loginThrottle.throttled) {
+    res.setHeader("Retry-After", String(loginThrottle.retryAfterSec));
+    res.status(429).json({ message: "Too many failed sign-in attempts for this account. Please try again later." });
+    return;
+  }
+  if (env.mongodbUri && mongoose5.connection.readyState !== 1) {
+    await ensureDatabaseConnected();
+  }
   const primaryAdmin = await db.findPrimaryAdmin();
   if (!primaryAdmin) {
     res.status(404).json({
@@ -2769,14 +3076,17 @@ async function loginAdmin(req, res) {
     return;
   }
   if (primaryAdmin.email.toLowerCase() !== email) {
+    recordAccountAttempt("login", email, 15 * 60 * 1e3);
     res.status(401).json({ message: "Invalid email or password." });
     return;
   }
   const isMatch = await bcrypt.compare(password, primaryAdmin.password);
   if (!isMatch) {
+    recordAccountAttempt("login", email, 15 * 60 * 1e3);
     res.status(401).json({ message: "Invalid email or password." });
     return;
   }
+  clearAccountAttempts("login", email);
   if (primaryAdmin.role !== "admin" && primaryAdmin.role !== "super_admin") {
     res.status(403).json({ message: "Administrator access required." });
     return;
@@ -2825,11 +3135,28 @@ async function updateAdminProfile(req, res) {
   }
   const name = sanitizeString(req.body.name, 80);
   const email = sanitizeString(req.body.email, 120).toLowerCase();
-  if (!name || !isValidEmail(email)) {
-    res.status(400).json({ message: "Valid name and email are required." });
+  if (name.length < 2 || !isValidEmail(email)) {
+    res.status(400).json({ message: "Valid name (2+ chars) and email are required." });
     return;
   }
-  const updated = await db.updateAdmin(req.admin.id, { name, email });
+  if (env.mongodbUri && mongoose5.connection.readyState !== 1) {
+    await ensureDatabaseConnected();
+  }
+  let updated;
+  try {
+    updated = await db.updateAdmin(req.admin.id, { name, email });
+  } catch (err) {
+    const e = err;
+    if (e?.status === 503) {
+      res.status(503).json({ message: "Database connection unavailable. Please try again shortly." });
+      return;
+    }
+    if (e?.code === 11e3 || e?.status === 409) {
+      res.status(409).json({ message: "That email address is already in use." });
+      return;
+    }
+    throw err;
+  }
   if (!updated) {
     res.status(404).json({ message: "Admin profile not found." });
     return;
@@ -2858,6 +3185,9 @@ async function changeAdminPassword(req, res) {
   if (passwordErr) {
     res.status(400).json({ message: passwordErr });
     return;
+  }
+  if (env.mongodbUri && mongoose5.connection.readyState !== 1) {
+    await ensureDatabaseConnected();
   }
   const admin = await db.findAdminById(req.admin.id);
   if (!admin) {
@@ -2901,10 +3231,21 @@ async function forgotPassword(req, res) {
     res.status(503).json({ message: "Password reset service is not configured. Contact the site administrator." });
     return;
   }
+  const resetThrottle = isAccountThrottled("forgot", email, 3);
+  if (resetThrottle.throttled) {
+    res.json({
+      message: "If an account matches that email, a password reset link has been sent. Ensure email settings (Resend or SMTP) are configured."
+    });
+    return;
+  }
+  if (env.mongodbUri && mongoose5.connection.readyState !== 1) {
+    await ensureDatabaseConnected();
+  }
   const admin = await db.findAdminByEmail(email);
   if (admin) {
-    const rawToken = crypto3.randomBytes(24).toString("hex");
-    const tokenHash = crypto3.createHash("sha256").update(rawToken).digest("hex");
+    recordAccountAttempt("forgot", email, 15 * 60 * 1e3);
+    const rawToken = crypto4.randomBytes(24).toString("hex");
+    const tokenHash = crypto4.createHash("sha256").update(rawToken).digest("hex");
     const expiresAt = new Date(Date.now() + 15 * 60 * 1e3).toISOString();
     await db.updateAdmin(admin.id, {
       resetTokenHash: tokenHash,
@@ -2927,7 +3268,10 @@ async function resetPassword(req, res) {
     res.status(400).json({ message: passwordErr || "Valid reset token is required." });
     return;
   }
-  const tokenHash = crypto3.createHash("sha256").update(token).digest("hex");
+  if (env.mongodbUri && mongoose5.connection.readyState !== 1) {
+    await ensureDatabaseConnected();
+  }
+  const tokenHash = crypto4.createHash("sha256").update(token).digest("hex");
   const admin = await db.findAdminByResetTokenHash(tokenHash);
   if (!admin || !admin.resetTokenExpiresAt || new Date(admin.resetTokenExpiresAt).getTime() < Date.now()) {
     res.status(400).json({ message: "Password reset link is invalid or has expired." });
@@ -2944,7 +3288,7 @@ async function resetPassword(req, res) {
 }
 
 // server/services/mediaService.ts
-import crypto4 from "crypto";
+import crypto5 from "crypto";
 import fs2 from "fs";
 import os2 from "os";
 import path2 from "path";
@@ -3014,7 +3358,7 @@ async function storeUploadedImage(file) {
   if (!fs2.existsSync(UPLOADS_DIR)) {
     fs2.mkdirSync(UPLOADS_DIR, { recursive: true });
   }
-  const safeFilename = `${crypto4.randomUUID()}${detected.ext}`;
+  const safeFilename = `${crypto5.randomUUID()}${detected.ext}`;
   const resolvedDest = path2.resolve(UPLOADS_DIR, safeFilename);
   if (!resolvedDest.startsWith(UPLOADS_DIR + path2.sep)) {
     throw new Error("Invalid destination path.");
@@ -3028,6 +3372,11 @@ function cleanArray(input) {
   if (!Array.isArray(input)) return [];
   return input.map((v) => sanitizeString(v, 300)).filter(Boolean);
 }
+function clampOrder(input) {
+  const num = Number(input);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(-1e4, Math.min(1e4, Math.trunc(num)));
+}
 function setPublicCacheHeaders(res) {
   res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
 }
@@ -3036,11 +3385,15 @@ function wantsPagination(req) {
 }
 function sendMutationError(res, error, duplicateMessage) {
   const err = error;
+  if (err?.status === 503 || err?.name === "MongooseServerSelectionError" || err?.name === "MongoNetworkError") {
+    res.status(503).json({ message: "Database connection unavailable. Please try again shortly." });
+    return;
+  }
   if (err?.code === 11e3 || err?.status === 409) {
     res.status(409).json({ message: duplicateMessage });
     return;
   }
-  res.status(400).json({ message: err?.message || "Unable to save record." });
+  res.status(400).json({ message: "Unable to save record. Please verify your input." });
 }
 async function getDashboardStats(_req, res) {
   const stats = await db.getDashboardStats();
@@ -3101,7 +3454,7 @@ async function createService(req, res) {
       features: cleanArray(req.body.features),
       deliverables: cleanArray(req.body.deliverables),
       status: req.body.status === "inactive" ? "inactive" : "active",
-      order: Number(req.body.order) || 0,
+      order: clampOrder(req.body.order),
       seo: {
         metaTitle: sanitizeString(req.body.seo?.metaTitle, 140),
         metaDescription: sanitizeString(req.body.seo?.metaDescription, 300),
@@ -3132,7 +3485,7 @@ async function updateService(req, res) {
   if (req.body.features !== void 0) patch.features = cleanArray(req.body.features);
   if (req.body.deliverables !== void 0) patch.deliverables = cleanArray(req.body.deliverables);
   if (req.body.status !== void 0) patch.status = req.body.status === "inactive" ? "inactive" : "active";
-  if (req.body.order !== void 0) patch.order = Number(req.body.order) || 0;
+  if (req.body.order !== void 0) patch.order = clampOrder(req.body.order);
   if (req.body.seo !== void 0) {
     patch.seo = {
       metaTitle: sanitizeString(req.body.seo?.metaTitle, 140),
@@ -3183,35 +3536,60 @@ async function createPricing(req, res) {
   const title = sanitizeString(req.body.title, 120);
   const category = sanitizeString(req.body.category, 80);
   const price = Number(req.body.price);
-  const discountedPrice = req.body.discountedPrice !== void 0 && req.body.discountedPrice !== "" && req.body.discountedPrice !== null ? Number(req.body.discountedPrice) : null;
+  const rawDiscount = req.body.discountedPrice;
+  const discountedPrice = rawDiscount !== void 0 && rawDiscount !== "" && rawDiscount !== null ? Number(rawDiscount) : null;
   const duration = sanitizeString(req.body.duration, 60) || "Per Month";
   const description = sanitizeString(req.body.description, 400);
-  if (!title || !category || Number.isNaN(price) || price < 0) {
-    res.status(400).json({ message: "Package title, category, and valid price are required." });
+  if (!title || !category || !Number.isFinite(price) || price < 0) {
+    res.status(400).json({ message: "Package title, category, and valid non-negative price are required." });
     return;
   }
-  const created = await db.createPricing({
-    title,
-    category,
-    price,
-    discountedPrice,
-    currency: sanitizeString(req.body.currency, 10) || "INR",
-    duration,
-    description,
-    features: cleanArray(req.body.features),
-    isPopular: Boolean(req.body.isPopular),
-    status: req.body.status === "inactive" ? "inactive" : "active",
-    order: Number(req.body.order) || 0
-  });
-  res.status(201).json(created);
+  if (discountedPrice !== null && (!Number.isFinite(discountedPrice) || discountedPrice < 0 || discountedPrice > price)) {
+    res.status(400).json({ message: "Discounted price must be a finite number between 0 and the regular price." });
+    return;
+  }
+  try {
+    const created = await db.createPricing({
+      title,
+      category,
+      price,
+      discountedPrice,
+      currency: sanitizeString(req.body.currency, 10) || "INR",
+      duration,
+      description,
+      features: cleanArray(req.body.features),
+      isPopular: Boolean(req.body.isPopular),
+      status: req.body.status === "inactive" ? "inactive" : "active",
+      order: clampOrder(req.body.order)
+    });
+    res.status(201).json(created);
+  } catch (error) {
+    sendMutationError(res, error, "A pricing package with these details already exists.");
+  }
 }
 async function updatePricing(req, res) {
   const patch = {};
   if (req.body.title !== void 0) patch.title = sanitizeString(req.body.title, 120);
   if (req.body.category !== void 0) patch.category = sanitizeString(req.body.category, 80);
-  if (req.body.price !== void 0) patch.price = Math.max(0, Number(req.body.price) || 0);
+  if (req.body.price !== void 0) {
+    const p = Number(req.body.price);
+    if (!Number.isFinite(p) || p < 0) {
+      res.status(400).json({ message: "Price must be a valid non-negative number." });
+      return;
+    }
+    patch.price = p;
+  }
   if (req.body.discountedPrice !== void 0) {
-    patch.discountedPrice = req.body.discountedPrice === "" || req.body.discountedPrice === null ? null : Math.max(0, Number(req.body.discountedPrice) || 0);
+    if (req.body.discountedPrice === "" || req.body.discountedPrice === null) {
+      patch.discountedPrice = null;
+    } else {
+      const dp = Number(req.body.discountedPrice);
+      if (!Number.isFinite(dp) || dp < 0) {
+        res.status(400).json({ message: "Discounted price must be a valid non-negative number." });
+        return;
+      }
+      patch.discountedPrice = dp;
+    }
   }
   if (req.body.currency !== void 0) patch.currency = sanitizeString(req.body.currency, 10) || "INR";
   if (req.body.duration !== void 0) patch.duration = sanitizeString(req.body.duration, 60);
@@ -3219,13 +3597,17 @@ async function updatePricing(req, res) {
   if (req.body.features !== void 0) patch.features = cleanArray(req.body.features);
   if (req.body.isPopular !== void 0) patch.isPopular = Boolean(req.body.isPopular);
   if (req.body.status !== void 0) patch.status = req.body.status === "inactive" ? "inactive" : "active";
-  if (req.body.order !== void 0) patch.order = Number(req.body.order) || 0;
-  const updated = await db.updatePricing(String(req.params.id), patch);
-  if (!updated) {
-    res.status(404).json({ message: "Pricing package not found." });
-    return;
+  if (req.body.order !== void 0) patch.order = clampOrder(req.body.order);
+  try {
+    const updated = await db.updatePricing(String(req.params.id), patch);
+    if (!updated) {
+      res.status(404).json({ message: "Pricing package not found." });
+      return;
+    }
+    res.json(updated);
+  } catch (error) {
+    sendMutationError(res, error, "Unable to update pricing package.");
   }
-  res.json(updated);
 }
 async function deletePricing(req, res) {
   const deleted = await db.deletePricing(String(req.params.id));
@@ -3564,7 +3946,14 @@ async function updateSettings(req, res) {
   }
   if (req.body.phone !== void 0) patch.phone = sanitizeString(req.body.phone, 40);
   if (req.body.whatsappNumber !== void 0) patch.whatsappNumber = sanitizeString(req.body.whatsappNumber, 40);
-  if (req.body.email !== void 0) patch.email = sanitizeString(req.body.email, 140);
+  if (req.body.email !== void 0) {
+    const email = sanitizeString(req.body.email, 140).toLowerCase();
+    if (email && !isValidEmail(email)) {
+      res.status(400).json({ message: "Invalid contact email address." });
+      return;
+    }
+    patch.email = email;
+  }
   if (req.body.address !== void 0) patch.address = sanitizeString(req.body.address, 300);
   if (req.body.mapsUrl !== void 0) {
     const mapsUrl = sanitizeString(req.body.mapsUrl, 600);
@@ -3626,7 +4015,14 @@ async function updateSettings(req, res) {
     if (sc.defaultTitle !== void 0) seo.defaultTitle = sanitizeString(sc.defaultTitle, 160);
     if (sc.defaultDescription !== void 0) seo.defaultDescription = sanitizeString(sc.defaultDescription, 320);
     if (sc.keywords !== void 0) seo.keywords = sanitizeString(sc.keywords, 500);
-    if (sc.googleAnalyticsId !== void 0) seo.googleAnalyticsId = sanitizeString(sc.googleAnalyticsId, 40);
+    if (sc.googleAnalyticsId !== void 0) {
+      const gaId = sanitizeString(sc.googleAnalyticsId, 40);
+      if (gaId && !/^G-[A-Z0-9]{4,20}$/i.test(gaId)) {
+        res.status(400).json({ message: "Google Analytics ID must match format G-XXXXXXXXXX." });
+        return;
+      }
+      seo.googleAnalyticsId = gaId;
+    }
     if (sc.googleSearchConsoleTag !== void 0) {
       seo.googleSearchConsoleTag = sanitizeString(sc.googleSearchConsoleTag, 200);
     }
@@ -3644,62 +4040,82 @@ async function uploadImage(req, res) {
     const result = await storeUploadedImage(req.file);
     res.status(201).json(result);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    const msg = error instanceof Error ? error.message : "";
+    const isSafeValidationMessage = /^(Image size must be|Unsupported file extension|Unsupported or invalid image format|Persistent media storage is not configured|Invalid destination path)/i.test(
+      msg
+    );
+    if (!isSafeValidationMessage) {
+      console.error("[Upload Error]:", error instanceof Error ? error.name : "UploadError");
+    }
+    res.status(400).json({ message: isSafeValidationMessage ? msg : "Image upload failed. Please try again." });
   }
 }
 
 // server/controllers/enquiryController.ts
-import crypto6 from "crypto";
+import crypto7 from "crypto";
 
 // server/services/captchaService.ts
-import crypto5 from "crypto";
-import mongoose5 from "mongoose";
+import crypto6 from "crypto";
+import mongoose6 from "mongoose";
 var CAPTCHA_TTL_MS = 10 * 60 * 1e3;
 var MAX_CAPTCHA_ATTEMPTS = 5;
-var devMemoryChallenges = /* @__PURE__ */ new Map();
+var MAX_MEMORY_CHALLENGES = 5e3;
+var memoryChallenges = /* @__PURE__ */ new Map();
 function isMongoReady() {
-  return mongoose5.connection.readyState === 1;
+  return mongoose6.connection.readyState === 1;
 }
 function hashAnswer(challengeId, nonce, answer) {
-  return crypto5.createHmac("sha256", env.captchaSecret).update(`${challengeId}:${nonce}:${answer}`).digest("hex");
+  return crypto6.createHmac("sha256", env.captchaSecret).update(`${challengeId}:${nonce}:${answer}`).digest("hex");
 }
-function pruneDevChallenges(now2) {
-  for (const [id, entry] of devMemoryChallenges.entries()) {
+function pruneMemoryChallenges(now2) {
+  for (const [id, entry] of memoryChallenges.entries()) {
     if (now2 > entry.expiresAt) {
-      devMemoryChallenges.delete(id);
+      memoryChallenges.delete(id);
     }
   }
-  if (devMemoryChallenges.size > 5e3) {
-    const oldestKey = devMemoryChallenges.keys().next().value;
-    if (oldestKey) devMemoryChallenges.delete(oldestKey);
+  while (memoryChallenges.size >= MAX_MEMORY_CHALLENGES) {
+    const oldestKey = memoryChallenges.keys().next().value;
+    if (!oldestKey) break;
+    memoryChallenges.delete(oldestKey);
   }
 }
 async function createCaptchaChallenge() {
-  const a = crypto5.randomInt(2, 15);
-  const b = crypto5.randomInt(1, 12);
+  const a = crypto6.randomInt(2, 15);
+  const b = crypto6.randomInt(1, 12);
   const answer = String(a + b);
-  const challengeId = crypto5.randomUUID();
-  const nonce = crypto5.randomBytes(16).toString("hex");
+  const challengeId = crypto6.randomUUID();
+  const nonce = crypto6.randomBytes(16).toString("hex");
   const answerHash = hashAnswer(challengeId, nonce, answer);
   const expiresAtDate = new Date(Date.now() + CAPTCHA_TTL_MS);
+  if (env.mongodbUri && !isMongoReady()) {
+    await ensureDatabaseConnected();
+  }
+  let savedToMongo = false;
   if (isMongoReady()) {
-    await CaptchaChallengeModel.create({
-      challengeId,
-      answerHash,
-      nonce,
-      attempts: 0,
-      expiresAt: expiresAtDate
-    });
-  } else if (!isProductionEnvironment()) {
-    pruneDevChallenges(Date.now());
-    devMemoryChallenges.set(challengeId, {
+    try {
+      await CaptchaChallengeModel.create({
+        challengeId,
+        answerHash,
+        nonce,
+        attempts: 0,
+        expiresAt: expiresAtDate
+      });
+      savedToMongo = true;
+    } catch (err) {
+      console.warn(
+        "[CAPTCHA] MongoDB unavailable, using in-memory challenge store:",
+        err?.name || "StorageError"
+      );
+    }
+  }
+  if (!savedToMongo) {
+    pruneMemoryChallenges(Date.now());
+    memoryChallenges.set(challengeId, {
       answerHash,
       nonce,
       attempts: 0,
       expiresAt: expiresAtDate.getTime()
     });
-  } else {
-    throw new Error("Verification service is temporarily unavailable.");
   }
   return {
     question: `What is ${a} + ${b}?`,
@@ -3716,51 +4132,63 @@ async function verifyCaptchaToken(challengeId, userAnswer) {
     return false;
   }
   const now2 = /* @__PURE__ */ new Date();
+  if (env.mongodbUri && !isMongoReady()) {
+    await ensureDatabaseConnected();
+  }
   if (isMongoReady()) {
-    const doc = await CaptchaChallengeModel.findOneAndUpdate(
-      {
-        challengeId: cleanId,
-        expiresAt: { $gt: now2 },
-        attempts: { $lt: MAX_CAPTCHA_ATTEMPTS }
-      },
-      { $inc: { attempts: 1 } },
-      { new: true }
-    ).lean();
-    if (!doc) return false;
-    const expectedBuf2 = Buffer.from(doc.answerHash, "hex");
-    const providedBuf2 = Buffer.from(hashAnswer(cleanId, doc.nonce, cleanAnswer), "hex");
-    const matches2 = expectedBuf2.length === providedBuf2.length && crypto5.timingSafeEqual(expectedBuf2, providedBuf2);
-    if (!matches2) {
-      if (doc.attempts >= MAX_CAPTCHA_ATTEMPTS) {
-        await CaptchaChallengeModel.deleteOne({ challengeId: cleanId });
+    try {
+      const doc = await CaptchaChallengeModel.findOneAndUpdate(
+        {
+          challengeId: cleanId,
+          expiresAt: { $gt: now2 },
+          attempts: { $lt: MAX_CAPTCHA_ATTEMPTS }
+        },
+        { $inc: { attempts: 1 } },
+        { new: true }
+      ).lean();
+      if (doc) {
+        const expectedBuf2 = Buffer.from(doc.answerHash, "hex");
+        const providedBuf2 = Buffer.from(hashAnswer(cleanId, doc.nonce, cleanAnswer), "hex");
+        const matches2 = expectedBuf2.length === providedBuf2.length && crypto6.timingSafeEqual(expectedBuf2, providedBuf2);
+        if (!matches2) {
+          if (doc.attempts >= MAX_CAPTCHA_ATTEMPTS) {
+            await CaptchaChallengeModel.deleteOne({ challengeId: cleanId }).catch(() => {
+            });
+          }
+          return false;
+        }
+        const consumed = await CaptchaChallengeModel.findOneAndDelete({
+          challengeId: cleanId,
+          expiresAt: { $gt: now2 }
+        });
+        return Boolean(consumed);
       }
-      return false;
+      if (!memoryChallenges.has(cleanId)) {
+        return false;
+      }
+    } catch (err) {
+      console.warn(
+        "[CAPTCHA] MongoDB verify unavailable, checking in-memory store:",
+        err?.name || "StorageError"
+      );
     }
-    const consumed = await CaptchaChallengeModel.findOneAndDelete({
-      challengeId: cleanId,
-      expiresAt: { $gt: now2 }
-    });
-    return Boolean(consumed);
   }
-  if (isProductionEnvironment()) {
-    return false;
-  }
-  const entry = devMemoryChallenges.get(cleanId);
+  const entry = memoryChallenges.get(cleanId);
   if (!entry || Date.now() > entry.expiresAt || entry.attempts >= MAX_CAPTCHA_ATTEMPTS) {
-    devMemoryChallenges.delete(cleanId);
+    memoryChallenges.delete(cleanId);
     return false;
   }
   entry.attempts += 1;
   const expectedBuf = Buffer.from(entry.answerHash, "hex");
   const providedBuf = Buffer.from(hashAnswer(cleanId, entry.nonce, cleanAnswer), "hex");
-  const matches = expectedBuf.length === providedBuf.length && crypto5.timingSafeEqual(expectedBuf, providedBuf);
+  const matches = expectedBuf.length === providedBuf.length && crypto6.timingSafeEqual(expectedBuf, providedBuf);
   if (!matches) {
     if (entry.attempts >= MAX_CAPTCHA_ATTEMPTS) {
-      devMemoryChallenges.delete(cleanId);
+      memoryChallenges.delete(cleanId);
     }
     return false;
   }
-  devMemoryChallenges.delete(cleanId);
+  memoryChallenges.delete(cleanId);
   return true;
 }
 
@@ -3811,25 +4239,46 @@ async function submitEnquiry(req, res) {
     return;
   }
   const year = (/* @__PURE__ */ new Date()).getFullYear();
-  const suffix = crypto6.randomInt(1e3, 9999);
-  const enquiryCode = `ENQ-${year}-${suffix}`;
-  const created = await db.createEnquiry({
-    enquiryCode,
-    name,
-    email,
-    phone,
-    company,
-    service,
-    budget,
-    message,
-    status: "New",
-    adminNotes: "",
-    emailDispatched: false
-  });
+  const makeCode = () => `ENQ-${year}-${crypto7.randomBytes(4).toString("hex").toUpperCase()}`;
+  let created;
+  try {
+    created = await db.createEnquiry({
+      enquiryCode: makeCode(),
+      name,
+      email,
+      phone,
+      company,
+      service,
+      budget,
+      message,
+      status: "New",
+      adminNotes: "",
+      emailDispatched: false
+    });
+  } catch (err) {
+    if (err?.code === 11e3) {
+      created = await db.createEnquiry({
+        enquiryCode: makeCode(),
+        name,
+        email,
+        phone,
+        company,
+        service,
+        budget,
+        message,
+        status: "New",
+        adminNotes: "",
+        emailDispatched: false
+      });
+    } else {
+      throw err;
+    }
+  }
   const settings = await db.getSettings();
   const emailResult = await sendEnquiryEmails(created, settings.email, settings.companyName);
   if (emailResult.sent) {
-    await db.updateEnquiry(created.id, { emailDispatched: true });
+    await db.updateEnquiry(created.id, { emailDispatched: true }).catch(() => {
+    });
     created.emailDispatched = true;
   }
   res.status(201).json({
@@ -3905,8 +4354,14 @@ async function replyToEnquiry(req, res) {
     agencyEmail: settings.email
   });
   if (!result.sent) {
-    res.status(400).json({
-      message: "Email provider is not configured yet. Set RESEND_API_KEY or EMAIL_HOST/EMAIL_USER/EMAIL_PASSWORD in your environment variables."
+    if (result.reason === "email_not_configured") {
+      res.status(400).json({
+        message: "Email provider is not configured yet. Set RESEND_API_KEY or EMAIL_HOST/EMAIL_USER/EMAIL_PASSWORD in your environment variables."
+      });
+      return;
+    }
+    res.status(502).json({
+      message: "Failed to send reply email through the configured provider. Please verify email credentials and sender domain."
     });
     return;
   }
@@ -3938,8 +4393,14 @@ async function dispatchTestEmail(req, res) {
   const settings = await db.getSettings();
   const result = await sendTestEmail(to, settings.companyName);
   if (!result.sent) {
-    res.status(400).json({
-      message: "Email delivery is not configured yet. Add RESEND_API_KEY or SMTP settings in your environment variables."
+    if (result.reason === "email_not_configured") {
+      res.status(400).json({
+        message: "Email delivery is not configured yet. Add RESEND_API_KEY or SMTP settings in your environment variables."
+      });
+      return;
+    }
+    res.status(502).json({
+      message: "Email delivery failed through the configured provider. Please verify API keys, SMTP credentials, and sender domain."
     });
     return;
   }
@@ -3959,13 +4420,18 @@ var upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 }
 });
-function createApiRouter(dbMode) {
+function createApiRouter(_initialDbMode) {
   const router = Router();
+  router.use(publicApiLimiter);
   router.get("/health", (_req, res) => {
     setNoStoreHeaders(res);
+    const dbHealth = getDatabaseHealthStatus();
     res.json({
       status: "ok",
-      database: dbMode,
+      database: dbHealth.database,
+      connected: dbHealth.connected,
+      state: dbHealth.state,
+      reason: dbHealth.reason,
       timestamp: (/* @__PURE__ */ new Date()).toISOString()
     });
   });
@@ -3988,7 +4454,7 @@ function createApiRouter(dbMode) {
   router.post("/pricing", requireAdminAuth, asyncHandler(createPricing));
   router.put("/pricing/:id", requireAdminAuth, asyncHandler(updatePricing));
   router.delete("/pricing/:id", requireAdminAuth, asyncHandler(deletePricing));
-  router.get("/enquiries/captcha", asyncHandler(getCaptcha));
+  router.get("/enquiries/captcha", captchaLimiter, asyncHandler(getCaptcha));
   router.post("/enquiries", enquiryLimiter, asyncHandler(submitEnquiry));
   router.get("/enquiries", requireAdminAuth, asyncHandler(listEnquiries));
   router.get("/enquiries/:id", requireAdminAuth, asyncHandler(getEnquiryById));
@@ -4013,7 +4479,7 @@ function createApiRouter(dbMode) {
   router.delete("/testimonials/:id", requireAdminAuth, asyncHandler(deleteTestimonial));
   router.get("/settings", asyncHandler(getSettings));
   router.put("/settings", requireAdminAuth, asyncHandler(updateSettings));
-  router.post("/upload", requireAdminAuth, upload.single("image"), asyncHandler(uploadImage));
+  router.post("/upload", requireAdminAuth, uploadLimiter, upload.single("image"), asyncHandler(uploadImage));
   router.use((_req, res) => {
     res.status(404).json({ message: "API endpoint not found." });
   });
@@ -4518,6 +4984,14 @@ async function createApp() {
   }
   app.use(
     ["/uploads", "/api/uploads"],
+    (req, res, next) => {
+      const rawUrl = String(req.originalUrl || req.url || "");
+      if (rawUrl.includes("..") || rawUrl.includes("\\") || /%2e/i.test(rawUrl) || /%5c/i.test(rawUrl)) {
+        res.status(400).json({ message: "Invalid file path." });
+        return;
+      }
+      next();
+    },
     express.static(UPLOADS_DIR, {
       dotfiles: "deny",
       index: false,
@@ -4530,7 +5004,10 @@ async function createApp() {
           res.setHeader("Content-Disposition", "attachment");
         }
       }
-    })
+    }),
+    (_req, res) => {
+      res.status(404).json({ message: "File not found." });
+    }
   );
   app.get(["/robots.txt", "/api/robots.txt"], async (req, res) => {
     const content = await renderRobotsTxt(req);
@@ -4552,7 +5029,10 @@ async function createApp() {
     }
     res.status(statusCode).type("text/html").send(html);
   });
-  app.use("/api", createApiRouter(dbMode));
+  app.use("/api", (_req, res, next) => {
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    next();
+  }, createApiRouter(dbMode));
   return { app, dbMode };
 }
 function attachErrorHandler(app) {
@@ -4604,6 +5084,54 @@ async function startServer() {
         next(e);
       }
     });
+    app.use((req, res, next) => {
+      const rawUrl = String(req.originalUrl || req.url || "");
+      let decoded = "";
+      try {
+        decoded = decodeURIComponent(req.path || "");
+      } catch {
+        res.status(400).json({ message: "Invalid URL encoding." });
+        return;
+      }
+      if (rawUrl.includes("..") || rawUrl.includes("\\") || /%2e/i.test(rawUrl) || /%5c/i.test(rawUrl)) {
+        res.status(400).json({ message: "Invalid path." });
+        return;
+      }
+      const normalized = path4.posix.normalize(decoded).toLowerCase();
+      const blockedPrefixes = [
+        "/data/",
+        "/server/",
+        "/scripts/",
+        "/tests/",
+        "/dist/",
+        "/dist-server/",
+        "/.env",
+        "/.git",
+        "/.github/"
+      ];
+      const blockedExact = /* @__PURE__ */ new Set([
+        "/data",
+        "/server",
+        "/scripts",
+        "/tests",
+        "/package.json",
+        "/package-lock.json",
+        "/bun.lock",
+        "/tsconfig.json",
+        "/vite.config.ts",
+        "/eslint.config.mjs",
+        "/firebase-applet-config.json",
+        "/firebase-blueprint.json",
+        "/draft_firestore.rules",
+        "/server.ts",
+        "/vercel.json"
+      ]);
+      if (blockedExact.has(normalized) || blockedPrefixes.some((prefix) => normalized.startsWith(prefix))) {
+        res.status(404).end();
+        return;
+      }
+      next();
+    });
     app.use(vite.middlewares);
   } else {
     const distDir = path4.resolve(process.cwd(), "dist");
@@ -4621,8 +5149,8 @@ async function startServer() {
     console.info(`Received ${signal}; shutting down gracefully...`);
     server.close(async () => {
       try {
-        if (mongoose6.connection.readyState !== 0) {
-          await mongoose6.disconnect();
+        if (mongoose7.connection.readyState !== 0) {
+          await mongoose7.disconnect();
         }
       } catch (err) {
         console.error("Error during MongoDB disconnect:", err.name);
@@ -4636,6 +5164,8 @@ async function startServer() {
   process.on("SIGINT", () => shutdown("SIGINT"));
 }
 startServer().catch((err) => {
-  console.error("Failed to start server:", err);
+  const errName = err instanceof Error ? err.name : "StartupError";
+  const safeMsg = err instanceof Error ? err.message.replace(/mongodb(?:\+srv)?:\/\/\S+/gi, "[redacted-mongodb-uri]") : "Unexpected startup error";
+  console.error(`Failed to start server: ${errName} \u2014 ${safeMsg}`);
   process.exit(1);
 });

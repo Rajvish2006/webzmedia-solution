@@ -7,8 +7,11 @@ import { ensureDatabaseConnected } from '../config/db.js';
 import { env, getCanonicalBaseUrl, isProductionEnvironment, JWT_AUDIENCE, JWT_ISSUER } from '../config/env.js';
 import {
   AuthenticatedRequest,
+  clearAccountAttempts,
+  isAccountThrottled,
   isSameOriginMutationAllowed,
   parseCookieValue,
+  recordAccountAttempt,
   SESSION_COOKIE_NAME,
   setNoStoreHeaders,
   verifyAdminSessionFromRequest,
@@ -161,6 +164,13 @@ export async function loginAdmin(req: Request, res: Response): Promise<void> {
     return;
   }
 
+  const loginThrottle = isAccountThrottled('login', email, 10);
+  if (loginThrottle.throttled) {
+    res.setHeader('Retry-After', String(loginThrottle.retryAfterSec));
+    res.status(429).json({ message: 'Too many failed sign-in attempts for this account. Please try again later.' });
+    return;
+  }
+
   if (env.mongodbUri && mongoose.connection.readyState !== 1) {
     await ensureDatabaseConnected();
   }
@@ -174,15 +184,19 @@ export async function loginAdmin(req: Request, res: Response): Promise<void> {
   }
 
   if (primaryAdmin.email.toLowerCase() !== email) {
+    recordAccountAttempt('login', email, 15 * 60 * 1000);
     res.status(401).json({ message: 'Invalid email or password.' });
     return;
   }
 
   const isMatch = await bcrypt.compare(password, primaryAdmin.password);
   if (!isMatch) {
+    recordAccountAttempt('login', email, 15 * 60 * 1000);
     res.status(401).json({ message: 'Invalid email or password.' });
     return;
   }
+
+  clearAccountAttempts('login', email);
 
   if (primaryAdmin.role !== 'admin' && primaryAdmin.role !== 'super_admin') {
     res.status(403).json({ message: 'Administrator access required.' });
@@ -240,8 +254,8 @@ export async function updateAdminProfile(req: AuthenticatedRequest, res: Respons
   const name = sanitizeString(req.body.name, 80);
   const email = sanitizeString(req.body.email, 120).toLowerCase();
 
-  if (!name || !isValidEmail(email)) {
-    res.status(400).json({ message: 'Valid name and email are required.' });
+  if (name.length < 2 || !isValidEmail(email)) {
+    res.status(400).json({ message: 'Valid name (2+ chars) and email are required.' });
     return;
   }
 
@@ -249,7 +263,21 @@ export async function updateAdminProfile(req: AuthenticatedRequest, res: Respons
     await ensureDatabaseConnected();
   }
 
-  const updated = await db.updateAdmin(req.admin.id, { name, email });
+  let updated;
+  try {
+    updated = await db.updateAdmin(req.admin.id, { name, email });
+  } catch (err) {
+    const e = err as { code?: number; status?: number; message?: string };
+    if (e?.status === 503) {
+      res.status(503).json({ message: 'Database connection unavailable. Please try again shortly.' });
+      return;
+    }
+    if (e?.code === 11000 || e?.status === 409) {
+      res.status(409).json({ message: 'That email address is already in use.' });
+      return;
+    }
+    throw err;
+  }
   if (!updated) {
     res.status(404).json({ message: 'Admin profile not found.' });
     return;
@@ -338,12 +366,22 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
     return;
   }
 
+  const resetThrottle = isAccountThrottled('forgot', email, 3);
+  if (resetThrottle.throttled) {
+    res.json({
+      message:
+        'If an account matches that email, a password reset link has been sent. Ensure email settings (Resend or SMTP) are configured.',
+    });
+    return;
+  }
+
   if (env.mongodbUri && mongoose.connection.readyState !== 1) {
     await ensureDatabaseConnected();
   }
 
   const admin = await db.findAdminByEmail(email);
   if (admin) {
+    recordAccountAttempt('forgot', email, 15 * 60 * 1000);
     const rawToken = crypto.randomBytes(24).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();

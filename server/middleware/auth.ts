@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
@@ -178,6 +179,75 @@ export const enquiryLimiter = createDistributedRateLimiter({
   message: 'Too many enquiries submitted from this address. Please try again shortly.',
 });
 
+export const captchaLimiter = createDistributedRateLimiter({
+  prefix: 'captcha',
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: 'Too many verification challenges requested. Please try again shortly.',
+});
+
+export const uploadLimiter = createDistributedRateLimiter({
+  prefix: 'upload',
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: 'Too many file uploads. Please try again shortly.',
+});
+
+export const publicApiLimiter = createDistributedRateLimiter({
+  prefix: 'api',
+  windowMs: 60 * 1000,
+  max: 300,
+  message: 'Too many requests. Please slow down and try again shortly.',
+});
+
+// Account-scoped throttling (hashed keys so raw emails are never held in memory)
+const accountAttemptBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function hashAccountKey(scope: string, identifier: string): string {
+  const digest = crypto.createHash('sha256').update(`${scope}:${identifier.trim().toLowerCase()}`).digest('hex');
+  return `${scope}:${digest}`;
+}
+
+export function isAccountThrottled(scope: string, identifier: string, max: number): { throttled: boolean; retryAfterSec: number } {
+  const key = hashAccountKey(scope, identifier);
+  const now = Date.now();
+  const entry = accountAttemptBuckets.get(key);
+  if (!entry || entry.resetAt <= now) {
+    if (entry) accountAttemptBuckets.delete(key);
+    return { throttled: false, retryAfterSec: 0 };
+  }
+  if (entry.count >= max) {
+    return { throttled: true, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+  }
+  return { throttled: false, retryAfterSec: 0 };
+}
+
+export function recordAccountAttempt(scope: string, identifier: string, windowMs: number): number {
+  const key = hashAccountKey(scope, identifier);
+  const now = Date.now();
+  if (accountAttemptBuckets.size >= MAX_FALLBACK_RATE_BUCKETS) {
+    for (const [k, v] of accountAttemptBuckets.entries()) {
+      if (v.resetAt <= now) accountAttemptBuckets.delete(k);
+    }
+    while (accountAttemptBuckets.size >= MAX_FALLBACK_RATE_BUCKETS) {
+      const oldestKey = accountAttemptBuckets.keys().next().value;
+      if (!oldestKey) break;
+      accountAttemptBuckets.delete(oldestKey);
+    }
+  }
+  const existing = accountAttemptBuckets.get(key);
+  if (!existing || existing.resetAt <= now) {
+    accountAttemptBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return 1;
+  }
+  existing.count += 1;
+  return existing.count;
+}
+
+export function clearAccountAttempts(scope: string, identifier: string): void {
+  accountAttemptBuckets.delete(hashAccountKey(scope, identifier));
+}
+
 export function sanitizeBodyMiddleware(req: Request, _res: Response, next: NextFunction): void {
   if (req.body && typeof req.body === 'object') {
     req.body = stripDangerousKeys(req.body);
@@ -320,7 +390,14 @@ export async function verifyAdminSessionFromRequest(req: Request): Promise<{
         role: admin.role,
       },
     };
-  } catch {
+  } catch (err) {
+    if ((err as { status?: number })?.status === 503) {
+      return {
+        ok: false,
+        status: 503,
+        message: 'Database connection unavailable. Please try again shortly.',
+      };
+    }
     return { ok: false, status: 401, message: 'Session expired or invalid. Please sign in again.' };
   }
 }

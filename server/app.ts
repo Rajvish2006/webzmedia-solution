@@ -94,6 +94,14 @@ export async function createApp(): Promise<{ app: Express; dbMode: 'mongodb' | '
   }
   app.use(
     ['/uploads', '/api/uploads'],
+    (req, res, next) => {
+      const rawUrl = String(req.originalUrl || req.url || '');
+      if (rawUrl.includes('..') || rawUrl.includes('\\') || /%2e/i.test(rawUrl) || /%5c/i.test(rawUrl)) {
+        res.status(400).json({ message: 'Invalid file path.' });
+        return;
+      }
+      next();
+    },
     express.static(UPLOADS_DIR, {
       dotfiles: 'deny',
       index: false,
@@ -106,7 +114,10 @@ export async function createApp(): Promise<{ app: Express; dbMode: 'mongodb' | '
           res.setHeader('Content-Disposition', 'attachment');
         }
       },
-    })
+    }),
+    (_req, res) => {
+      res.status(404).json({ message: 'File not found.' });
+    }
   );
 
   // Dynamic robots.txt (available directly and via Vercel /api/robots.txt rewrite)
@@ -135,8 +146,11 @@ export async function createApp(): Promise<{ app: Express; dbMode: 'mongodb' | '
     res.status(statusCode).type('text/html').send(html);
   });
 
-  // REST API
-  app.use('/api', createApiRouter(dbMode));
+  // REST API (never indexed by search engines)
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  }, createApiRouter(dbMode));
 
   return { app, dbMode };
 }

@@ -295,6 +295,11 @@ describe('MongoDB health, rate limiter & CAPTCHA fallback resilience', () => {
     assert.ok(['mongodb', 'local-store'].includes(health.database));
     assert.equal(typeof health.connected, 'boolean');
     assert.ok(['connected', 'connecting', 'disconnecting', 'disconnected'].includes(health.state));
+    assert.ok(
+      ['none', 'not_configured', 'invalid_uri_format', 'auth_failed', 'network_or_ip_blocked', 'timeout', 'connection_error'].includes(
+        health.reason
+      )
+    );
     const serialized = JSON.stringify(health);
     assert.equal(/mongodb(\+srv)?:\/\//i.test(serialized), false);
     assert.equal(/password|secret|token|uri/i.test(serialized), false);
@@ -396,4 +401,224 @@ describe('MongoDB health, rate limiter & CAPTCHA fallback resilience', () => {
     assert.ok(out.includes('ADMIN_MONGO_ONLY_OK'));
   });
 });
+
+describe('Security audit hardening (injection, throttling, rate limits)', () => {
+  it('strips prototype-pollution and MongoDB operator keys recursively', async () => {
+    const { stripDangerousKeys } = await import('../server/validators/input.js');
+    const malicious = JSON.parse(
+      '{"name":"Safe","$gt":"","a.b":"bad","__proto__":{"polluted":true},"constructor":{"bad":1},"prototype":{"bad":2},"nested":{"$ne":null,"ok":"yes","__proto__":{"p2":true}}}'
+    );
+    const clean = stripDangerousKeys(malicious) as Record<string, unknown>;
+    assert.equal(clean.name, 'Safe');
+    assert.equal('$gt' in clean, false);
+    assert.equal('a.b' in clean, false);
+    assert.equal(Object.prototype.hasOwnProperty.call(clean, '__proto__'), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(clean, 'constructor'), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(clean, 'prototype'), false);
+    assert.equal(({} as Record<string, unknown>).polluted, undefined);
+    const nested = clean.nested as Record<string, unknown>;
+    assert.equal(nested.ok, 'yes');
+    assert.equal('$ne' in nested, false);
+    assert.equal(Object.prototype.hasOwnProperty.call(nested, '__proto__'), false);
+  });
+
+  it('throttles repeated account attempts and clears on success', async () => {
+    const {
+      isAccountThrottled,
+      recordAccountAttempt,
+      clearAccountAttempts,
+    } = await import('../server/middleware/auth.js');
+    const email = `audit-${Date.now()}@example.com`;
+    const scope = 'login_audit_test';
+
+    assert.equal(isAccountThrottled(scope, email, 3).throttled, false);
+    recordAccountAttempt(scope, email, 60_000);
+    recordAccountAttempt(scope, email, 60_000);
+    assert.equal(isAccountThrottled(scope, email, 3).throttled, false);
+    recordAccountAttempt(scope, email.toUpperCase(), 60_000); // case-insensitive
+    const throttled = isAccountThrottled(scope, email, 3);
+    assert.equal(throttled.throttled, true);
+    assert.ok(throttled.retryAfterSec >= 1);
+
+    clearAccountAttempts(scope, email);
+    assert.equal(isAccountThrottled(scope, email, 3).throttled, false);
+  });
+
+  it('enforces 429 on captchaLimiter and uploadLimiter without returning 503', async () => {
+    const { captchaLimiter, uploadLimiter } = await import('../server/middleware/auth.js');
+    const makeRes = () => ({
+      statusCode: 200,
+      headers: {} as Record<string, string>,
+      body: null as unknown,
+      setHeader(k: string, v: string) {
+        this.headers[k] = v;
+      },
+      status(c: number) {
+        this.statusCode = c;
+        return this;
+      },
+      json(b: unknown) {
+        this.body = b;
+        return this;
+      },
+    });
+
+    for (const [label, limiter] of [
+      ['captcha', captchaLimiter],
+      ['upload', uploadLimiter],
+    ] as const) {
+      const ip = `203.0.113.${label === 'captcha' ? '10' : '11'}`;
+      const req = { ip, headers: {}, socket: { remoteAddress: ip } } as unknown as Request;
+      for (let i = 0; i < 30; i++) {
+        const res = makeRes();
+        let nextCalled = false;
+        await limiter(req, res as unknown as import('express').Response, () => {
+          nextCalled = true;
+        });
+        assert.equal(nextCalled, true, `${label} request ${i + 1} should pass`);
+        assert.notEqual(res.statusCode, 503);
+      }
+      const blockedRes = makeRes();
+      let blockedNext = false;
+      await limiter(req, blockedRes as unknown as import('express').Response, () => {
+        blockedNext = true;
+      });
+      assert.equal(blockedNext, false);
+      assert.equal(blockedRes.statusCode, 429);
+      assert.ok(blockedRes.headers['Retry-After']);
+    }
+  });
+
+  it('returns 503 (not 401) from verifyAdminSessionFromRequest when DB is unavailable in production', () => {
+    const code = `
+      import assert from 'node:assert/strict';
+      import jwt from 'jsonwebtoken';
+      import { verifyAdminSessionFromRequest } from './server/middleware/auth.js';
+      import { JWT_AUDIENCE, JWT_ISSUER } from './server/config/env.js';
+
+      async function main() {
+        const token = jwt.sign(
+          { sub: 'adm-test-1', email: 'admin@example.com', role: 'super_admin', name: 'Admin', ver: 0 },
+          process.env.JWT_SECRET,
+          { algorithm: 'HS256', issuer: JWT_ISSUER, audience: JWT_AUDIENCE, expiresIn: '1h' }
+        );
+        const req = {
+          method: 'GET',
+          headers: { authorization: 'Bearer ' + token },
+        };
+        const result = await verifyAdminSessionFromRequest(req);
+        assert.equal(result.ok, false);
+        assert.equal(result.status, 503);
+        console.log('SESSION_503_OK');
+      }
+      main().catch((err) => { console.error(err); process.exit(1); });
+    `;
+    const out = execFileSync('npx', ['tsx', '-e', code], {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        MONGODB_URI: 'mongodb://127.0.0.1:27017/dummy-check',
+        JWT_SECRET: 'A9xK2mP7qR4tW8yZ1bC5dF3gH6jL0nV2',
+        APP_URL: 'https://webzmedia.co.in',
+      },
+      encoding: 'utf-8',
+    });
+    assert.ok(out.includes('SESSION_503_OK'));
+  });
+
+  it('disables all local JSON storage fallbacks in production mode', () => {
+    const code = `
+      import assert from 'node:assert/strict';
+      import { db, ensureSeeded } from './server/services/dataStore.js';
+
+      async function main() {
+        await assert.rejects(() => ensureSeeded(), (err) => err?.status === 503);
+        await assert.rejects(() => db.getDashboardStats(), (err) => err?.status === 503);
+        await assert.rejects(() => db.listServices(false), (err) => err?.status === 503);
+        await assert.rejects(() => db.updateSettings({ companyName: 'Test' }), (err) => err?.status === 503);
+        await assert.rejects(
+          () => db.createEnquiry({
+            enquiryCode: 'ENQ-2026-DEADBEEF',
+            name: 'Test',
+            email: 'test@example.com',
+            phone: '9999999999',
+            company: '',
+            service: 'SEO',
+            budget: 'Not specified',
+            message: 'Test enquiry message',
+            status: 'New',
+            adminNotes: '',
+            emailDispatched: false,
+          }),
+          (err) => err?.status === 503
+        );
+        console.log('NO_LOCAL_FALLBACK_IN_PROD_OK');
+      }
+      main().catch((err) => { console.error(err); process.exit(1); });
+    `;
+    const out = execFileSync('npx', ['tsx', '-e', code], {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        MONGODB_URI: 'mongodb://127.0.0.1:27017/dummy-check',
+        JWT_SECRET: 'A9xK2mP7qR4tW8yZ1bC5dF3gH6jL0nV2',
+        APP_URL: 'https://webzmedia.co.in',
+      },
+      encoding: 'utf-8',
+    });
+    assert.ok(out.includes('NO_LOCAL_FALLBACK_IN_PROD_OK'));
+  });
+
+  it('blocks traversal and returns safe enumerated DB reason on Vercel handler 503', () => {
+    const code = `
+      import assert from 'node:assert/strict';
+      import handler from './api/index.js';
+
+      function makeRes() {
+        return {
+          statusCode: 200,
+          headers: {},
+          body: '',
+          setHeader(k, v) { this.headers[k.toLowerCase()] = v; },
+          end(chunk) { this.body = String(chunk || ''); },
+        };
+      }
+
+      async function main() {
+        const travReq = { url: '/api?__vercel_path=/uploads/%2e%2e/package.json', headers: {} };
+        const travRes = makeRes();
+        await handler(travReq, travRes);
+        assert.equal(travRes.statusCode, 400);
+
+        const healthReq = { url: '/api?__vercel_path=/api/health', headers: {} };
+        const healthRes = makeRes();
+        await handler(healthReq, healthRes);
+        assert.equal(healthRes.statusCode, 503);
+        const parsed = JSON.parse(healthRes.body);
+        assert.equal(parsed.connected, false);
+        assert.equal(parsed.database, 'local-store');
+        assert.ok(['not_configured', 'network_or_ip_blocked', 'timeout', 'connection_error'].includes(parsed.reason));
+        assert.equal(/mongodb(\\+srv)?:\\/\\//i.test(healthRes.body), false);
+        console.log('VERCEL_HANDLER_OK');
+      }
+      main().catch((err) => { console.error(err); process.exit(1); });
+    `;
+    const out = execFileSync('npx', ['tsx', '-e', code], {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        VERCEL: '1',
+        MONGODB_URI: '',
+        JWT_SECRET: '',
+        APP_URL: 'https://webzmedia.co.in',
+      },
+      encoding: 'utf-8',
+    });
+    assert.ok(out.includes('VERCEL_HANDLER_OK'));
+  });
+});
+
 

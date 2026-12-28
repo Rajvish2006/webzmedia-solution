@@ -62,6 +62,8 @@ export function validatePasswordStrength(password: string): string | null {
   return null;
 }
 
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 export function stripDangerousKeys<T>(input: T): T {
   if (Array.isArray(input)) {
     return input.map(stripDangerousKeys) as unknown as T;
@@ -69,7 +71,7 @@ export function stripDangerousKeys<T>(input: T): T {
   if (input && typeof input === 'object') {
     const clean: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(input as Record<string, unknown>)) {
-      if (key.startsWith('$') || key.includes('.')) continue;
+      if (key.startsWith('$') || key.includes('.') || FORBIDDEN_KEYS.has(key)) continue;
       clean[key] = stripDangerousKeys(val);
     }
     return clean as T;

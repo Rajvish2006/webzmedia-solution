@@ -87,6 +87,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAdminConfigured(status.adminConfigured);
       setCloudAdminExists(status.cloudAdminExists);
 
+      if (!status.adminConfigured) {
+        clearClientSession('');
+        return;
+      }
+
       try {
         const me = await api.getMe();
         if (isAuthorizedAdminRole(me.admin?.role)) {
