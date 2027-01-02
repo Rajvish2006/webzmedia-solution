@@ -2305,6 +2305,7 @@ async function ensureDatabaseConnected() {
 
 // server/middleware/auth.ts
 import crypto3 from "crypto";
+import { rateLimit } from "express-rate-limit";
 import jwt from "jsonwebtoken";
 import mongoose4 from "mongoose";
 
@@ -2532,11 +2533,12 @@ var uploadLimiter = createDistributedRateLimiter({
   max: 30,
   message: "Too many file uploads. Please try again shortly."
 });
-var publicApiLimiter = createDistributedRateLimiter({
-  prefix: "api",
+var publicApiLimiter = rateLimit({
   windowMs: 60 * 1e3,
-  max: 300,
-  message: "Too many requests. Please slow down and try again shortly."
+  limit: 300,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { message: "Too many requests. Please slow down and try again shortly." }
 });
 var accountAttemptBuckets = /* @__PURE__ */ new Map();
 function hashAccountKey(scope, identifier) {
