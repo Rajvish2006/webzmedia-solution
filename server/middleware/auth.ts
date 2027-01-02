@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { NextFunction, Request, RequestHandler, Response } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { ensureDatabaseConnected } from '../config/db.js';
@@ -193,11 +194,12 @@ export const uploadLimiter = createDistributedRateLimiter({
   message: 'Too many file uploads. Please try again shortly.',
 });
 
-export const publicApiLimiter = createDistributedRateLimiter({
-  prefix: 'api',
+export const publicApiLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 300,
-  message: 'Too many requests. Please slow down and try again shortly.',
+  limit: 300,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { message: 'Too many requests. Please slow down and try again shortly.' },
 });
 
 // Account-scoped throttling (hashed keys so raw emails are never held in memory)

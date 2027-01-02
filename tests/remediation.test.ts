@@ -489,6 +489,32 @@ describe('Security audit hardening (injection, throttling, rate limits)', () => 
     }
   });
 
+  it('rate limits public API requests with the Express rate-limit middleware', async () => {
+    const express = (await import('express')).default;
+    const { publicApiLimiter } = await import('../server/middleware/auth.js');
+    const app = express();
+    app.set('trust proxy', false);
+    app.use(publicApiLimiter);
+    app.get('/audit-rate-limit', (_req, res) => res.status(200).json({ ok: true }));
+
+    const server = app.listen(0);
+    try {
+      await new Promise<void>((resolve) => server.once('listening', resolve));
+      const address = server.address();
+      assert.ok(address && typeof address !== 'string');
+      const url = `http://127.0.0.1:${address.port}/audit-rate-limit`;
+      let finalStatus = 200;
+      for (let i = 0; i < 301; i++) {
+        finalStatus = (await fetch(url)).status;
+      }
+      assert.equal(finalStatus, 429);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((err) => (err ? reject(err) : resolve()))
+      );
+    }
+  });
+
   it('returns 503 (not 401) from verifyAdminSessionFromRequest when DB is unavailable in production', () => {
     const code = `
       import assert from 'node:assert/strict';
